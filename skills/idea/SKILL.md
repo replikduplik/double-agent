@@ -40,4 +40,4 @@ Answer what this conversation or the project already settles in the brief. Leave
 ## 4. Hand over
 Tell the user the brief is ready and that a new session will announce it. For a small task they can also start a message with `build:` and continue here.
 
-If the conversation ends without a decision, do not write a brief. Offer to add one line to `project/status.md` saying it was discussed and left open.
+If the conversation ends without a decision, do not write a brief. Offer to add one line to `project/status.md` saying it was discussed and left open, or to `project/ideas.md` if the project has that file.

@@ -92,6 +92,7 @@ Like open briefs, open questions are listed in `status.md`, so they are not forg
 | A rule that outlives one task | `project/decisions/001-soft-delete.md` | idea | Never rewritten, only marked "replaced by NNN" |
 | How the product works today | `project/wiki/deleting.md` | build; idea only to correct it | Together with the code |
 | How the product is built: lasting technical choices and rules | `CLAUDE.md`, "Technical foundation"; `docs/architecture.md` once it outgrows 15 lines | build, after asking you | Together with the code |
+| An idea that is not decided | `project/ideas.md`, if the project keeps one | idea | Freely |
 | How a large task will be done | `docs/plans/2026-12-14-restorable-delete.md` | build | While the task is open |
 | A topic waiting for your decision | `docs/questions/2026-12-15-title.md` | build | No; `status.md` tracks whether it is open |
 | What git cannot show | `docs/reports/2026-12-14-restorable-delete.md` | build | No |

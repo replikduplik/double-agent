@@ -22,6 +22,7 @@ my-app/
 │   ├── status.md          entry point, 30 lines at most
 │   ├── briefs/            2026-12-14-search-filter.md
 │   ├── decisions/         003-search-runs-on-server.md
+│   ├── ideas.md           optional: ideas that are not decided
 │   └── wiki/              search.md: how the product works today
 ├── docs/                  the build agent's area
 │   ├── architecture.md    only when it outgrows CLAUDE.md
@@ -48,7 +49,7 @@ The prefix only counts at the very start of a message, and the role lasts for th
 
 - The build agent updates the page when the user accepts work that changes behaviour. A fix that makes the product do what the page already says leaves it alone.
 - There is no index to maintain. Each new session gets the list of pages, read from the files themselves.
-- A topic gets its page the first time work changes it. Older topics are not written up in bulk.
+- A topic gets its page the first time work changes it. Older topics are not written up in bulk, except when setup moves an existing project over.
 - If a page and the code disagree, the agent asks the user which one is right.
 
 ## Workflow
@@ -130,10 +131,18 @@ Not caught: files a script writes by itself (`npm run format`, `node build.js`),
 
 It creates no empty folders, because git does not keep them; each folder appears with its first file. It does not commit. The roles work in the same session from then on.
 
+### Projects that already have documents
+If there is a roadmap, a decision log, handoff notes or similar, setup also offers to move them into the layout. Otherwise the same thing would be recorded in two places, and one of them would go stale.
+
+- **It asks first.** The proposal names every document, where its parts go and whether the file stays. The small version, with the old documents left alone, is always an option. It also stops to ask when other people work on the project or when its decisions live outside the repository.
+- **Decisions are moved, not rewritten.** Numbers, dates and wording stay, because code comments and commits may refer to them. Technical decisions recorded so far come along for the same reason.
+- **Old documents go only when nothing is lost.** Everything that still matters must have a new place, and git must track the file. A private note outside git is never deleted.
+- **This is the one time wiki pages are written in bulk.** The agent has just read everything, so it writes a page for each main topic, with only what it confirmed in the code.
+- **The order matters.** `status.md` is written last, because the guard wakes up with it and would stop a build session from writing decisions.
+
 The rules go into the project's `CLAUDE.md`, because Claude Code does not read a `CLAUDE.md` inside a plugin. Nothing relies on the user's personal global settings; everything needed is in the project or the plugin.
 
 ## Not in the first version
-- Moving existing projects over from another layout.
 - Running two agents at the same time, or agents starting each other.
 - Tools other than Claude Code.
 - Rules for testing, committing and pushing. These differ between people and teams.
@@ -163,6 +172,7 @@ In the terminal with Claude Code 2.1.346, in temporary sample projects, with Hai
 | A commit without a wiki page | ✓ stopped once, then went through; in one of two tries behaviour had changed and the agent still added no page, but told the user |
 | Technical foundation, in sample projects with Sonnet | ✓ written with the first brief of an empty project; a request that would break one of its rules was stopped with a question; setup proposed it from existing code. Moving it to `docs/architecture.md` has not been tried |
 | Setup where an architecture document exists | ✗ repeated its content at first; after the rule was made stricter, ✓ in two of two tries it only pointed to the document |
+| Setup moves an existing project over (a copy of a real one: 23 decisions, a roadmap, an ideas list, architecture, an untracked handoff note), with Opus | ✗ the instructions were first in a separate file that Claude had no permission to read; now they are part of the skill. Then ✓: every decision kept its number and text, apart from two changed paths and one note the agent added, which the rules now forbid; no reference to a removed file was left; the untracked note stayed; only Markdown changed; a new session announced the briefs and questions |
 | The role row: drawing, button, hidden while working, no row without the layout | ✓ with the mod test kit; seen in the desktop app by a real user, where pressing the button changed the stored role |
 | The next message after the button brings the new role | ✓ in a real session, with the role file written by hand instead of a press |
 | The guard script is broken | ✓ writes blocked |

@@ -143,6 +143,8 @@ Then type:
 
 It looks at your project, shows you what it would write and waits for your yes. It creates `project/status.md`, adds a section to `CLAUDE.md` and, if you want to keep `project/` out of git, a line to `.gitignore`. After that you can start with `idea:` right away. In a project without `project/status.md` the plugin does nothing.
 
+**Already have a roadmap, a decision log or handoff notes?** Setup offers to bring them into the layout. It reads the documents, compares them with the code and shows you what would go where. After your yes it works on a new branch: decisions keep their numbers and wording, open work becomes briefs, and a document is removed only when everything that matters in it has a new place and git can bring it back. You can also keep the old documents as they are.
+
 To turn it off, start Claude Code without that option.
 
 ## Good to know

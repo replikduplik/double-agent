@@ -4,13 +4,14 @@ description: Set up the double-agent layout in this project.
 disable-model-invocation: true
 ---
 
-Set up double-agent in the folder this session was started in. You touch at most three files: `project/status.md`, `CLAUDE.md` and, only if the user wants it, `.gitignore`. Talk to the user in their language.
+Set up double-agent in the folder this session was started in. Without old documents to bring along you touch at most three files: `project/status.md`, `CLAUDE.md` and, only if the user wants it, `.gitignore`. Talk to the user in their language.
 
 ## 1. Look first, write nothing
 - If `project/status.md` already exists, the project is set up: say so and stop.
 - If there is already a `project/` folder (in any letter case) used for something else, say that double-agent needs that name and stop.
 - Run `node --version` and `claude --version`. The hooks need Node and Claude Code 2.1.295 or later. If Node is missing or the version is too old, say so and stop; if you cannot tell the version, mention it and go on.
 - Read what is there: `CLAUDE.md`, the README, the package or build file, whether this is a git repository and which files it ignores.
+- If there are other documents that hold decisions, plans, open work or knowledge, such as a roadmap, a decision log or a handoff note, follow "Bring old documents along" at the end as well.
 
 ## 2. Propose everything in one message
 Fill in as much as you can from what you found, mark what you assumed, and ask only for what is missing:
@@ -58,11 +59,72 @@ This project uses double-agent: the idea agent decides what to build, the build 
 ```
 
 ## 3. Write, after the user says yes
-- If `CLAUDE.md` exists, add the section at the end and change nothing else in it. If something in it contradicts the section, show the conflict in step 2 and let the user decide.
+- If `CLAUDE.md` exists, add the section at the end and change nothing else in it, except the lines the user agreed to when old documents move. If something in it contradicts the section, show the conflict in step 2 and let the user decide.
 - If `project/` stays out of git, add `/project/` to `.gitignore`.
-- Do not create empty folders; they appear with their first file. Do not commit.
+- Do not create empty folders; they appear with their first file. Do not commit unless the user asks.
 
 ## 4. Finish
 Tell the user which files you wrote and that they can go on right here: a message that starts with `idea:`, followed by the first thing they want to build. From now on every new session also announces open briefs and questions.
 
 If they send an `idea:` message before they have approved the files, the roles do not work yet. Say so, ask for the approval again and keep their message for afterwards.
+
+## Bring old documents along
+
+For a project that already has documents with decisions, plans, open work or knowledge. The aim is one place for each thing, with nothing lost and nothing invented. This adds to the steps above; it does not replace them.
+
+### Stop first if
+- **Other people work on the project** (several recent commit authors, a team workflow document): the layout changes how everyone works. Say so and ask whether the team agreed.
+- **The decisions live outside the repository**, such as in a notes vault that `CLAUDE.md` calls the source: two sources would compete. Ask which one counts from now on.
+- **There are uncommitted changes to tracked files**: ask the user to finish or commit them first.
+
+### Read
+List every document: Markdown and text files, tracked or not, without dependencies, build output and other worktrees. Read the current ones completely: instructions, architecture, decisions, roadmap, handoff notes, ideas, READMEs of the parts. Of finished plans, specs and session reports read only the title and the result, and say that you did. Then compare what the documents claim with the code: named parts, libraries, settings, and whether "open" work is already done. Find out who refers to the documents: search the code, scripts and other documents for their file names and for decision numbers such as `ADR-012`.
+
+### Decide where each thing goes
+
+| What you find | Where it goes |
+|---|---|
+| Recorded decisions, product and technical | `project/decisions/NNN-short-title.md`, one file each. Keep the number, the date and the wording, because code and commits may refer to them. Add nothing to them; if the code has moved on, say so in your report |
+| What the project is, where it stands | `project/status.md`, only the present |
+| Work that is clearly next | A brief in `project/briefs/`, only for what the user picks. Offer the next few, not the whole roadmap |
+| Checks and trials still waiting for someone | One brief together, with the checks under "Done when" |
+| A choice waiting for the user | `docs/questions/`, one file each, with a line in `status.md` |
+| Later phases and ideas, not decided | `project/ideas.md`, in the wording they have |
+| How the product works today | `project/wiki/`, one page for each main topic a user would name, usually 3 to 8, in the form the build agent uses: `# Title`, a few short lines, no history or reasons. Write only what you confirmed in the code |
+| How the product is built | Where it is, if a document already covers it. Correct what the code contradicts and add the running parts, services and lasting choices it leaves out; name these corrections in the plan. Otherwise the "Technical foundation" section |
+| Rules for the agents | `CLAUDE.md`. Replace the lines that describe the old way of working; leave the others alone. If there was a handoff note, add that `project/status.md` and the briefs take its place |
+| Plans, reports, guides, READMEs of the parts | Stay where they are |
+| Finished work | Nowhere; git has it |
+
+Names and forms, because the scripts and later sessions rely on them:
+- Briefs, questions and plans start with today's date: `2026-12-14-search-filter.md`. A brief has the sections Goal, Scope, Out of scope, Done when and, if any are left, Open questions, without implementation steps. Technical design that was already worked out for it goes to `docs/plans/` and starts with a link to the brief.
+- Open work in `project/status.md` must look exactly like this, or new sessions do not announce it: `- [ ] [Search filter](briefs/2026-12-14-search-filter.md)` under "Open briefs" and `- [ ] [Trash size limit](../docs/questions/2026-12-15-trash-size-limit.md)` under "Open questions".
+- Headings of these files stay in English; the rest is in the chosen language.
+
+An old document is removed only when everything in it that still matters has a new place, and only if git tracks it, so it can be brought back. A file that git does not track, such as a private handoff note, stays: tell the user what was taken from it and that they can delete it. Without git, remove nothing.
+
+Do not guess. If a reason is missing, write that it was not recorded. If a document and the code disagree, or it is unclear whether something is still open, ask.
+
+### Show the plan and wait
+Write nothing yet. Together with the setup proposal, show:
+- a table: each document, what goes where, and whether it stays or is removed;
+- the wiki pages and the briefs you would write, by title, with one line each;
+- the lines of `CLAUDE.md` that change, before and after;
+- your questions, with a proposal for each;
+- what you only skimmed.
+
+Offer the small version too: only `status.md` and the `CLAUDE.md` section, with the old documents left as they are.
+
+### Move, after the user says yes
+- Work on a new branch. Leave everything uncommitted until the user has looked at it.
+- Move text with commands where you can, such as splitting the decisions file with a script, instead of typing it again. Change only what the new place needs: the title form and relative links.
+- Correct every reference to a file you removed, also in code comments and scripts. Change nothing else in the code.
+- Write `project/status.md` last: once it exists, the guard is active and a build session can no longer write decisions and briefs.
+
+### Check and report
+- Every decision of the old file exists in the new place: compare the count, and the text apart from titles and links.
+- No link and no reference points to a removed file.
+- Go through each removed document once more, heading by heading, and name where it went or why it was dropped.
+- Run the project's own checks.
+
+Tell the user what moved, what was dropped and why, what you could not confirm, and the two or three files worth reading first. They can still undo everything. When they accept, commit it as one change.
