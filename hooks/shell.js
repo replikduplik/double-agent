@@ -23,7 +23,7 @@ function tokenize(src) {
 function parse(src, start, stopAtParen, segments) {
   const n = src.length;
   let words = [];
-  let cur = null; // { text, dynamic }
+  let cur = null; // { text, dynamic, glob }; glob: has an unquoted wildcard
   let expect = null; // null | 'redirect' | 'heredoc' | 'heredoc-strip'
   // Output redirect targets of the current segment (> file, >> file, &> file),
   // exposed as segment.redirects. fd duplications like 2>&1 are not targets.
@@ -254,6 +254,7 @@ function parse(src, start, stopAtParen, segments) {
       continue;
     }
     startWord();
+    if ('*?{['.includes(c)) cur.glob = true;
     cur.text += c;
     i++;
   }

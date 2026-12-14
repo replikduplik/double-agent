@@ -48,11 +48,12 @@ function writeTargets(command, cwd, vars = {}) {
       const t = args.findIndex((word) => word.text === "-t" || word.text === "--target-directory");
       add(t === -1 ? operands(args).slice(-1) : args.slice(t + 1, t + 2));
     } else if (IN_PLACE_EDITORS.has(name)) {
-      // Operands also hold the edit script and the backup suffix; the files are the ones that exist.
+      // Operands also hold the edit script and the backup suffix; the files are the ones that exist
+      // or have an unquoted wildcard; a quoted one, as in 's/a.*/b/', belongs to the script.
       if (args.some((word) => /^(-\w*i|--in-place)/.test(word.text))) {
         add(operands(args).filter((word) => {
           const file = resolveWord(word, ctx.cwd, known);
-          return file !== null && (fs.existsSync(file) || /[*?{]/.test(word.text));
+          return file !== null && (fs.existsSync(file) || word.glob);
         }));
       }
     } else if (name === "dd") {

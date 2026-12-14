@@ -285,13 +285,14 @@ test("the idea role writes only under project/ from the shell too", () => {
   setRole("idea");
   fs.mkdirSync(path.join(root, "src"));
   fs.writeFileSync(path.join(root, "src", "a.js"), "");
-  for (const command of ["echo 1 > src/a.js", "sed -i '' 's/a/b/' src/a.js", "rm src/a.js", "mv src/a.js project/", "git mv src/a.js src/b.js"]) {
+  for (const command of ["echo 1 > src/a.js", "sed -i '' 's/a/b/' src/a.js", "sed -i '' 's/a.*/b/' src/*.js", "rm src/a.js", "mv src/a.js project/", "git mv src/a.js src/b.js"]) {
     assert.equal(shellDenied(command), true, command);
   }
   for (const command of [
     "mkdir -p project/decisions",
     "echo 1 > project/decisions/001.md",
     "sed -i '' 's/a/b/' project/status.md",
+    "sed -i '' 's|^- \\[ \\] \\[A\\].*|&\\\n- [ ] [B](briefs/b.md)|' project/status.md",
     "cat src/a.js 2>/dev/null",
     "git log --oneline -5",
     "cd project && echo 1 > briefs.md",
