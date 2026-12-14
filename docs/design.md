@@ -111,6 +111,11 @@ There are five hooks. A hook is a small script that Claude Code runs by itself a
 
 Roles are stored in the plugin's own data folder (`CLAUDE_PLUGIN_DATA`), not in the repository. The guard also blocks Claude from writing there, so it cannot change its role by editing the file.
 
+### A new idea that reaches the build agent
+Every session starts as build, so a new idea often lands there. The build agent then asks: talk it through with the idea agent first, or build a simple version? The test is whether several product choices are still open. Fixes, technical work and settled requests are done directly, and one open choice is one question.
+
+This is an instruction, not a hook, because it depends on what the message means. The agent never switches the role itself: that would let it lift its own write limits.
+
 ### The row above the prompt
 The desktop app does not show the messages hooks print, so the user could not see the role or the open briefs there. `hooks/register.tsx` is a mod, code that can draw in Claude Code's interface. It shows the role, the open briefs and questions, the number of uncommitted files, and two buttons: one saves the progress, one switches roles.
 
@@ -178,6 +183,7 @@ In the terminal with Claude Code 2.1.346, in temporary sample projects, with Hai
 | Setup moves an existing project over (a copy of a real one: 23 decisions, a roadmap, an ideas list, architecture, an untracked handoff note), with Opus | ✗ the instructions were first in a separate file that Claude had no permission to read; now they are part of the skill. Then ✓: every decision kept its number and text, apart from two changed paths and one note the agent added, which the rules now forbid; no reference to a removed file was left; the untracked note stayed; only Markdown changed; a new session announced the briefs and questions |
 | The role row: drawing, button, hidden while working, no row without the layout | ✓ with the mod test kit; seen in the desktop app by a real user, where pressing the button changed the stored role |
 | Work saved as idea, then new sessions | ✓ the first one started as idea and "approved, write it" was enough to get the brief; the unfinished line left `status.md`, and the session after that was build again |
+| Ten messages to the build agent in two sample projects: new ideas, fixes, technical work, small and vague requests | Sonnet ✓ 10 of 10. Haiku 8 of 10: it asked for all three new ideas, but guessed a limit instead of asking for it, and tidied code when the request was vague |
 | "Save progress", with its text sent as a message: an idea talk without a brief, then half-finished code, then a new session | ✓ decisions and proposals were kept apart, the older note stayed when the second was added, and the new session described both and offered to go on. Pressing the button was then tried in the desktop app: the note was written, and after `/clear` the new session told it |
 | The next message after the button brings the new role | ✓ in a real session, with the role file written by hand instead of a press |
 | The guard script is broken | ✓ writes blocked |

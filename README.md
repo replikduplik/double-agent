@@ -100,6 +100,8 @@ A new session starts as the build agent, unless you saved unfinished work as the
 | `idea: …` | the idea agent |
 | `build: …` | the build agent |
 
+If you bring a new idea to the build agent, it asks whether you want to talk it through with the idea agent first or have a simple version built right away. It never switches by itself.
+
 `/double-agent:idea` and `/double-agent:build` do the same, and so does the button in the row above the prompt:
 
 ```text
