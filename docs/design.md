@@ -80,7 +80,7 @@ commit message → "Brief: 2026-12-14-search-filter"
 ```
 This way the reason for a line of code is found through commit → brief → decision. Older files do not link forward, because such links are forgotten and go stale; to go the other way, search for the file name. The only exception is the "replaced by" note.
 
-**When is a task finished?** Not when it is committed, but when the user accepts it. Its line then leaves the "Open briefs" list in the same commit as the code. Look in `status.md` for open work and in the commits for the details of finished work.
+**When is a task finished?** Not when it is committed, but when the user accepts it. Its line then leaves the "Open briefs" list in the same commit as the code. A commit made before that keeps the line but still updates the rest of `status.md`, so the next session does not get an outdated picture. Look in `status.md` for open work and in the commits for the details of finished work.
 
 ## Checks
 There are four hooks. A hook is a small script that Claude Code runs by itself at certain moments.
@@ -144,6 +144,7 @@ In the terminal with Claude Code 2.1.346, in temporary sample projects, with Hai
 | The build agent reports evidence for each "Done when" line and names what it did not verify | ✓ one try |
 | Setup in an existing project with its own `CLAUDE.md`, and the proposal in an empty folder | ✓ nothing written before approval, existing lines untouched, a second run stopped |
 | Desktop app, real user: setup, switching with `idea:`, brief, decision and fresh-eyes check | ✓ six real gaps found in the brief, no reason made up; the agent asked "why" twice, which annoyed the user, so it now asks once |
+| A commit before the whole brief is accepted: the brief stays open, `status.md` is brought up to date | ✗ in the first real project, `status.md` still said there was no code; after the rule was added, ✓ in two of two sample projects |
 | The role row: drawing, button, hidden while working, no row without the layout | ✓ with the mod test kit; seen in the desktop app by a real user, where pressing the button changed the stored role |
 | The next message after the button brings the new role | ✓ in a real session, with the role file written by hand instead of a press |
 | The guard script is broken | ✓ writes blocked |
