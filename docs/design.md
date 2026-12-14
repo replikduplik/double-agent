@@ -89,7 +89,7 @@ There are four hooks. A hook is a small script that Claude Code runs by itself a
 2. **Prefix** (`UserPromptSubmit`): `idea:` or `build:` at the start of a message changes the role and adds that role's instructions. A prefix inside pasted text does not count. The documentation does not say whether messages from other sessions fire this event; still to be tried.
 3. **Area guard** (`PreToolUse`): If a path is outside the role's area, the write is blocked and the reason is given. Example: "The build agent cannot write "project/decisions/004-x.md". … put open decisions in docs/questions/ instead."
 4. **Session start** (`SessionStart`): Gives the agent its role's instructions, the open briefs and questions, and the last five commits. It also checks the following and tells the user about any problem:
-   - **Staleness:** the number of commits that touched anything outside `project/` since `status.md` was last committed (merges are not counted). Example: "project/status.md is 15 commit(s) behind". If `project/` is not in git this cannot be worked out, and there is no warning.
+   - **Staleness:** the number of commits that touched anything outside `project/` since `status.md` was last committed. Merges are not counted, and neither are commits that name their brief, because the build agent brings `status.md` up to date for those. A brief that is listed and closed between two commits leaves no trace in `status.md`, so without this rule every finished brief would look like a missed update. Example: "project/status.md is 15 commit(s) behind". If `project/` is not in git this cannot be worked out, and there is no warning.
    - **Length:** `status.md` should not exceed 30 lines.
    - **Broken links:** links to missing files in `project/` and in the plans, reports and questions under `docs/`.
 
@@ -145,6 +145,7 @@ In the terminal with Claude Code 2.1.346, in temporary sample projects, with Hai
 | Setup in an existing project with its own `CLAUDE.md`, and the proposal in an empty folder | ✓ nothing written before approval, existing lines untouched, a second run stopped |
 | Desktop app, real user: setup, switching with `idea:`, brief, decision and fresh-eyes check | ✓ six real gaps found in the brief, no reason made up; the agent asked "why" twice, which annoyed the user, so it now asks once |
 | A commit before the whole brief is accepted: the brief stays open, `status.md` is brought up to date | ✗ in the first real project, `status.md` still said there was no code; after the rule was added, ✓ in two of two sample projects |
+| Desktop app, real user: a full round from the switch button to a closed brief | ✓ the brief's line left `status.md`, the brief and the code went into one commit that names it |
 | The role row: drawing, button, hidden while working, no row without the layout | ✓ with the mod test kit; seen in the desktop app by a real user, where pressing the button changed the stored role |
 | The next message after the button brings the new role | ✓ in a real session, with the role file written by hand instead of a press |
 | The guard script is broken | ✓ writes blocked |
@@ -173,4 +174,4 @@ Four ideas in the role instructions come from [Superpowers](https://github.com/o
 
 Claude Code documentation, read on 14 December 2026: https://code.claude.com/docs/en/hooks · https://code.claude.com/docs/en/skills · https://code.claude.com/docs/en/plugins-reference
 
-The hooks were tried in the terminal. The staleness, length and broken link warnings are covered by tests only and have not been triggered in a real session.
+The hooks were tried in the terminal. The length and broken link warnings are covered by tests only. The staleness warning appeared in a real project, where it was a false alarm; commits that name their brief no longer count.

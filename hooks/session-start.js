@@ -61,11 +61,13 @@ function git(...args) {
 }
 
 // Work committed after status.md was last committed; changes to project/ itself do not count.
+// Neither do commits that name their brief: status.md was brought up to date for them, and it may
+// still show no change, as when a brief was listed and closed between two commits.
 function staleStatus() {
   const last = git("log", "-1", "--format=%H", "--", "project/status.md");
   if (!last) return [];
   const behind = Number(
-    git("rev-list", "--count", "--no-merges", `${last}..HEAD`, "--", ".", ":(exclude)project"),
+    git("rev-list", "--count", "--no-merges", "--invert-grep", "--grep=^Brief: ", `${last}..HEAD`, "--", ".", ":(exclude)project"),
   );
   return behind > 0 ? [`project/status.md is ${behind} commit(s) behind`] : [];
 }

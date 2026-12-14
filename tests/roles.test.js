@@ -189,6 +189,15 @@ test("status.md is stale only when other work was committed after it", () => {
   assert.equal(start().systemMessage, undefined);
 });
 
+test("a brief listed and closed between two commits does not make status.md stale", () => {
+  git("init", "-q", "-b", "main");
+  commit("project/status.md", "chore: start");
+  commit("src/a.js", "feat: one\n\nBrief: 2026-12-14-one");
+  assert.equal(start().systemMessage, undefined);
+  commit("src/b.js", "fix: two");
+  assert.equal(start().systemMessage, "double-agent: project/status.md is 1 commit(s) behind");
+});
+
 test("merging a branch counts its work, not the merge", () => {
   git("init", "-q", "-b", "main");
   commit("project/status.md", "chore: start");
