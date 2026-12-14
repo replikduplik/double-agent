@@ -40,10 +40,25 @@ function readRole(sessionId) {
   return readRecord(sessionId).role;
 }
 
+// The role the user saved unfinished work in (register.tsx writes it), kept per project because
+// the next session has another id. It counts once, so reading it removes it.
+function takeSavedRole() {
+  const name = encodeURIComponent(process.env.CLAUDE_PROJECT_DIR).slice(-200);
+  const file = path.join(process.env.CLAUDE_PLUGIN_DATA, "saved", name);
+  try {
+    const role = fs.readFileSync(file, "utf8").trim();
+    fs.rmSync(file, { force: true });
+    return ROLES.includes(role) ? role : undefined;
+  } catch (err) {
+    if (err.code === "ENOENT") return undefined;
+    throw err;
+  }
+}
+
 // Sessions are not told when they end for good, so old files are dropped by age.
 function dropOldFiles(maxAgeDays = 90) {
   const oldest = Date.now() - maxAgeDays * 24 * 60 * 60 * 1000;
-  for (const kind of ["roles", "reminders"]) {
+  for (const kind of ["roles", "reminders", "saved"]) {
     const folder = path.dirname(sessionFile(kind, "any"));
     if (!fs.existsSync(folder)) continue;
     for (const name of fs.readdirSync(folder)) {
@@ -54,4 +69,4 @@ function dropOldFiles(maxAgeDays = 90) {
   }
 }
 
-module.exports = { dropOldFiles, readRecord, readRole, sessionFile, writeRole };
+module.exports = { dropOldFiles, readRecord, readRole, sessionFile, takeSavedRole, writeRole };

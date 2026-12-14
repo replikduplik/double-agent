@@ -1,11 +1,19 @@
-// Draws one row above the prompt: the session's role, what is open, and a button to switch roles.
-// It only shows and switches. The other hooks enforce the roles and work without it.
+// Draws one row above the prompt: the session's role, what is open, how many files are not
+// committed, and buttons to save the progress and to switch roles. It only shows and asks.
+// The other hooks enforce the roles and work without it.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Standing } from '../types'
 
 const standing = atom({ plugin: 'double-agent', key: 'standing' } as const, null)
+
+// Only sent when the user presses the button, so the session can be cleared in the middle of something.
+const SAVE_PROMPT = `Save our progress, so a new session that has not seen this conversation can go on after /clear. Change only project/status.md and do not commit.
+
+Write what is unfinished under "## In progress", at the end of the file, as one bullet of at most three lines for each topic: the role it belongs to, what the user decided, what is only proposed, and the next step. For code, also name what is done and what is untested. If that section has older lines, keep only those that are still true.
+
+If nothing is unfinished, remove the section; the next session then starts as the build agent. Otherwise it starts in the role you have now. Then tell the user, in the language of our conversation, in one or two lines what you saved, that they can clear now and in which role the next session starts. If we go on in this session, remove a line once its brief is written or its work is committed.`
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -14,7 +22,7 @@ export const register: Register = on => {
     return result
   })
 
-  // After /clear the session has a new id, so its role is back to build.
+  // After /clear the session has a new id; session-start.js has set its role by now.
   on('classic.SessionStart', async ($, e, next) => {
     const result = await next(e)
     await refresh($)
@@ -43,11 +51,17 @@ export const register: Register = on => {
 
     return (
       <Box>
-        <Text bold>{now.role === 'idea' ? '💡 idea' : '🔨 build'}</Text>
-        <Text dimColor>
+        <Box flexShrink={0}>
+          <Text bold>{now.role === 'idea' ? '💡 idea' : '🔨 build'}</Text>
+        </Box>
+        {/* A narrow window cuts the titles, which come last. */}
+        <Text dimColor wrap="truncate-end">
+          {now.uncommitted === 0 ? '' : ` · ${now.uncommitted} uncommitted`}
           {describe('brief', now.briefs)}
           {describe('question', now.questions)}{' '}
         </Text>
+        {e.props.isWorking ? null : <Button key="save" label="Save progress" onPress={() => save($, now.role)} />}
+        {e.props.isWorking ? null : <Text> </Text>}
         {/* Switching in the middle of a turn would block the rest of its writes. */}
         {e.props.isWorking ? null : (
           <Button key="switch" label={`Switch to ${other}`} onPress={() => switchTo($, other)} />
@@ -78,6 +92,25 @@ async function look($: EngineInterface): Promise<Standing | null> {
     role: role.startsWith('idea') ? 'idea' : 'build',
     briefs: openItems(status, 'briefs/'),
     questions: openItems(status, '../docs/questions/'),
+    uncommitted: await countUncommitted($, env.CLAUDE_PROJECT_DIR ?? '.'),
+  }
+}
+
+// Also keeps the role for the next session; role-store.js reads the same file.
+async function save($: EngineInterface, role: Standing['role']): Promise<void> {
+  const env = await $.process.hookEnv()
+  const project = encodeURIComponent(env.CLAUDE_PROJECT_DIR ?? '').slice(-200)
+  await $.fs.write(`${env.CLAUDE_PLUGIN_DATA}/saved/${project}`, role)
+  await $.prompt.submit({ text: SAVE_PROMPT, consent: 'Pressed "Save progress"' })
+}
+
+// 0 outside a git repository.
+async function countUncommitted($: EngineInterface, cwd: string): Promise<number> {
+  try {
+    const { exitCode, stdout } = await $.process.run(['git', 'status', '--porcelain'], { cwd })
+    return exitCode === 0 ? stdout.split('\n').filter(Boolean).length : 0
+  } catch {
+    return 0
   }
 }
 

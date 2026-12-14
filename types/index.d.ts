@@ -2,6 +2,7 @@ export type Standing = {
   role: 'idea' | 'build'
   briefs: string[]
   questions: string[]
+  uncommitted: number
 }
 
 declare module 'claude-code' {

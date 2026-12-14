@@ -436,3 +436,67 @@ test("no wiki reminder when project/ is kept out of git or the layout is missing
   fs.rmSync(path.join(root, "project", "status.md"));
   assert.equal(reminded(COMMIT), false);
 });
+
+test("a new session hears what was left unfinished", () => {
+  const text = "# Status\n\n## In progress\n- Search (idea): notes too.\n  Next: brief.\n\n## Open briefs\nNone.\n";
+  status(text);
+  const out = start("clear");
+  assert.match(out.systemMessage, /unfinished work was saved/);
+  assert.match(out.hookSpecificOutput.additionalContext, /is committed:\n- Search \(idea\): notes too\.\n  Next: brief\.(\n\n|$)/);
+  assert.doesNotMatch(start("compact").hookSpecificOutput.additionalContext, /Left unfinished/);
+  status("# Status\n\n## Open briefs\nNone.\n\n## In progress\n- Last\n");
+  assert.match(start("clear").hookSpecificOutput.additionalContext, /is committed:\n- Last/);
+  status("# Status\n\n## In progress\n");
+  assert.doesNotMatch(start("clear").hookSpecificOutput.additionalContext, /Left unfinished/);
+});
+
+test("a new session hears about uncommitted files, a resumed one does not", () => {
+  git("init", "-q", "-b", "main");
+  commit("src/a.js", "chore: start");
+  assert.doesNotMatch(start("clear").hookSpecificOutput.additionalContext, /Uncommitted/);
+  fs.appendFileSync(path.join(root, "src", "a.js"), "y");
+  fs.writeFileSync(path.join(root, "src", "ölçü.js"), "x");
+  const context = start("clear").hookSpecificOutput.additionalContext;
+  assert.match(context, /belong to:\n- src\/a\.js\n- src\/ölçü\.js/);
+  assert.doesNotMatch(start("resume").hookSpecificOutput.additionalContext, /Uncommitted/);
+});
+
+function saveRole(role) {
+  fs.mkdirSync(path.join(data, "saved"), { recursive: true });
+  fs.writeFileSync(path.join(data, "saved", encodeURIComponent(root).slice(-200)), role);
+}
+const UNFINISHED = "# Status\n\n## In progress\n- Rating (idea)\n";
+const openSession = (session_id, source = "startup") => {
+  const r = run("session-start.js", { session_id, source });
+  assert.equal(r.status, 0, r.stderr);
+  return JSON.parse(r.stdout);
+};
+
+test("the first new session after saving goes on in the saved role, the next one is build again", () => {
+  status(UNFINISHED);
+  saveRole("idea");
+  openSession("s1", "resume");
+  openSession("s1", "compact");
+  assert.equal(denied("src/app.js"), false);
+  assert.match(openSession("s2").hookSpecificOutput.additionalContext, /starts in the idea role/);
+  assert.equal(denied("src/app.js", { session_id: "s2" }), true);
+  openSession("s3");
+  assert.equal(denied("src/app.js", { session_id: "s3" }), false);
+});
+
+test("a saved role is dropped once nothing is unfinished", () => {
+  status("# Status\n");
+  saveRole("idea");
+  openSession("s2");
+  assert.equal(denied("src/app.js", { session_id: "s2" }), false);
+  status(UNFINISHED);
+  openSession("s3");
+  assert.equal(denied("src/app.js", { session_id: "s3" }), false);
+});
+
+test("work saved as build goes on as build", () => {
+  status(UNFINISHED);
+  saveRole("build");
+  assert.doesNotMatch(openSession("s2").hookSpecificOutput.additionalContext, /starts in the idea role/);
+  assert.equal(denied("src/app.js", { session_id: "s2" }), false);
+});

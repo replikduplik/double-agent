@@ -28,7 +28,8 @@ const BAND = {
 } as const
 
 // Stands for the engine: a project folder and the plugin's data folder in memory.
-function engine(on: any, files: Record<string, string>) {
+function engine(on: any, files: Record<string, string>, gitStatus = '') {
+  on('process.run', () => ({ value: { exitCode: 0, stdout: gitStatus, stderr: '' } }))
   on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
   on('session.id', () => ({ value: 's1' }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PROJECT_DIR: '/app', CLAUDE_PLUGIN_DATA: '/data' } }))
@@ -65,6 +66,31 @@ test('the button switches the role and back', async ($, on) => {
   expect((await ui.find({ type: 'Text', text: /idea/ }))?.text).toBe('💡 idea')
   await ui.press({ key: 'switch' })
   expect(files[ROLE_FILE]).toBe('build new')
+  await ui.unmount()
+})
+
+test('the row counts uncommitted files', async ($, on) => {
+  engine(on, { '/app/project/status.md': '# Status\n' }, ' M src/a.js\n?? src/b.js\n')
+  await $.session.start(START)
+  const ui = await $.ui.mount(BAND)
+  expect((await ui.find({ type: 'Text', text: /uncommitted/ }))?.text.trim()).toBe('· 2 uncommitted')
+  await ui.unmount()
+})
+
+test('the save button asks Claude to write down the progress and keeps the role', async ($, on) => {
+  const files: Record<string, string> = { '/app/project/status.md': STATUS, [ROLE_FILE]: 'idea' }
+  engine(on, files)
+  const sent: string[] = []
+  on('prompt.submit', (_: unknown, e: { text: string }) => {
+    sent.push(e.text)
+    return { text: e.text }
+  })
+  await $.session.start(START)
+  const ui = await $.ui.mount(BAND)
+  await ui.press({ key: 'save' })
+  expect(sent.length).toBe(1)
+  expect(sent[0]).toMatch(/## In progress/)
+  expect(files['/data/saved/%2Fapp']).toBe('idea')
   await ui.unmount()
 })
 

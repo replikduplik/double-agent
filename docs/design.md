@@ -36,12 +36,12 @@ File names are in English. Setup asks which language the content should use.
 ## Roles
 | | Build agent (default) | Idea agent |
 |---|---|---|
-| Starts with | Every new session; `build:` to switch back | `idea:` at the start of a message |
+| Starts with | Every new session; `build:` to switch back | `idea:` at the start of a message, or the first session after saving unfinished work as idea |
 | Writes | Everything outside `project/`, plus `project/status.md` and `project/wiki/` | Only `project/` |
 | Cannot write | Briefs, decisions | Code, settings, `docs/` |
 | Hands over through | `docs/questions/` | `project/briefs/` |
 
-The prefix only counts at the very start of a message, and the role lasts for the whole session, so it is not repeated in later messages. The commands `/double-agent:idea` and `/double-agent:build` do the same. `/clear` opens a new session, so the role returns to the default.
+The prefix only counts at the very start of a message, and the role lasts for the whole session, so it is not repeated in later messages. The commands `/double-agent:idea` and `/double-agent:build` do the same. `/clear` opens a new session, so the role returns to the default, unless unfinished work was saved as idea.
 
 **`status.md` is shared.** It holds facts, not decisions. If only the idea agent could update it, it would go stale again during a run of build sessions, which is exactly what happened in the first project.
 
@@ -102,7 +102,7 @@ There are five hooks. A hook is a small script that Claude Code runs by itself a
 2. **Prefix** (`UserPromptSubmit`): `idea:` or `build:` at the start of a message changes the role and adds that role's instructions. A prefix inside pasted text does not count. The documentation does not say whether messages from other sessions fire this event; still to be tried.
 3. **Area guard** (`PreToolUse`): If a path is outside the role's area, the write is blocked and the reason is given. Example: "The build agent cannot write "project/decisions/004-x.md". … put open decisions in docs/questions/ instead."
 4. **Wiki reminder** (`PreToolUse`): Stops a commit that names a brief and changes code but no wiki page. It does so once per brief in a session: only the agent can judge whether behaviour changed, so if nothing did, the same commit goes through on the second try. It cannot tell whether a page is right, and it does not see commits without a `Brief:` line, commit messages read from a file or commits the user makes in a terminal.
-5. **Session start** (`SessionStart`): Gives the agent its role's instructions, the open briefs and questions, the list of wiki pages, and the last five commits. It also checks the following and tells the user about any problem:
+5. **Session start** (`SessionStart`): Gives the agent its role's instructions, the open briefs and questions, the list of wiki pages, saved unfinished work, uncommitted files and the last five commits. It also checks the following and tells the user about any problem:
    - **Staleness:** the number of commits that touched anything outside `project/` since `status.md` was last committed. Merges are not counted, and neither are commits that name their brief, because the build agent brings `status.md` up to date for those. A brief that is listed and closed between two commits leaves no trace in `status.md`, so without this rule every finished brief would look like a missed update. Example: "project/status.md is 15 commit(s) behind". If `project/` is not in git this cannot be worked out, and there is no warning.
    - **Length:** `status.md` should not exceed 30 lines.
    - **Broken links:** links to missing files in `project/` and in the plans, reports and questions under `docs/`.
@@ -112,11 +112,14 @@ There are five hooks. A hook is a small script that Claude Code runs by itself a
 Roles are stored in the plugin's own data folder (`CLAUDE_PLUGIN_DATA`), not in the repository. The guard also blocks Claude from writing there, so it cannot change its role by editing the file.
 
 ### The row above the prompt
-The desktop app does not show the messages hooks print, so the user could not see the role or the open briefs there. `hooks/register.tsx` is a mod, code that can draw in Claude Code's interface. It shows the role, the open briefs and questions, and a button that switches roles.
+The desktop app does not show the messages hooks print, so the user could not see the role or the open briefs there. `hooks/register.tsx` is a mod, code that can draw in Claude Code's interface. It shows the role, the open briefs and questions, the number of uncommitted files, and two buttons: one saves the progress, one switches roles.
 
-- **It shows and switches, nothing else.** The hooks above enforce the roles. Where the mod is not drawn, everything else works the same and the prefixes remain.
+- **It shows and asks, nothing else.** The hooks above enforce the roles. Where the mod is not drawn, everything else works the same and the prefixes remain.
 - **The button does what the prefix does.** It stores the new role, and the next message brings the agent that role's instructions. The guard follows the new role at once.
-- **No button while Claude works.** Switching in the middle of a task would block the rest of its writes.
+- **"Save progress" is for clearing in the middle of something.** It sends Claude a request to write the unfinished work to an "In progress" section of `status.md`. Having Claude keep notes all the time was rejected: it would cost tokens in every message and record things the user has not agreed to. A separate handoff file was rejected too, because two files about the current state drift apart.
+- **The next session goes on in the saved role.** In the first real try the note came back but the session was build, so the user had to switch by hand. The desktop app reports `/clear` as an ordinary start, so the first new session in the project takes the role, once, and only while `status.md` still has unfinished work. The cost: a session opened for something else also starts as idea.
+- **The count says when to press it.** Uncommitted files are a sign of unfinished work, but they also include files the user changed or left on purpose.
+- **No buttons while Claude works.** Switching in the middle of a task would block the rest of its writes.
 
 ### Limits of the guard
 With the file editing tools the path is known, so the block is certain. In the terminal, the command is read to work out which files it would write. Caught: `>` and `>>`, `tee`, `rm`, `mv`, `cp`, `mkdir`, `touch`, `sed -i`, `perl -i`, `dd`, `git mv`, `git rm`, `git restore` and `git checkout --`, including relative paths after `cd`, simple variables and the inside of `bash -c`. A command that cannot be read is blocked.
@@ -174,6 +177,8 @@ In the terminal with Claude Code 2.1.346, in temporary sample projects, with Hai
 | Setup where an architecture document exists | ✗ repeated its content at first; after the rule was made stricter, ✓ in two of two tries it only pointed to the document |
 | Setup moves an existing project over (a copy of a real one: 23 decisions, a roadmap, an ideas list, architecture, an untracked handoff note), with Opus | ✗ the instructions were first in a separate file that Claude had no permission to read; now they are part of the skill. Then ✓: every decision kept its number and text, apart from two changed paths and one note the agent added, which the rules now forbid; no reference to a removed file was left; the untracked note stayed; only Markdown changed; a new session announced the briefs and questions |
 | The role row: drawing, button, hidden while working, no row without the layout | ✓ with the mod test kit; seen in the desktop app by a real user, where pressing the button changed the stored role |
+| Work saved as idea, then new sessions | ✓ the first one started as idea and "approved, write it" was enough to get the brief; the unfinished line left `status.md`, and the session after that was build again |
+| "Save progress", with its text sent as a message: an idea talk without a brief, then half-finished code, then a new session | ✓ decisions and proposals were kept apart, the older note stayed when the second was added, and the new session described both and offered to go on. Pressing the button was then tried in the desktop app: the note was written, and after `/clear` the new session told it |
 | The next message after the button brings the new role | ✓ in a real session, with the role file written by hand instead of a press |
 | The guard script is broken | ✓ writes blocked |
 | Writing through a terminal command (open at first, closed later) | ✓ blocked in the build role; ordinary work was not blocked. In the idea role only the tests cover it |

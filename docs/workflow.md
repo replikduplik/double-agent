@@ -100,6 +100,8 @@ Like open briefs, open questions are listed in `status.md`, so they are not forg
 
 **Names:** briefs, plans, reports and questions start with the date; decisions start with a running number. The rest of the name is a short title in English kebab-case. The content can be in your own language.
 
+**`status.md` can hold one more section, "In progress".** The **Save progress** button has it written, so that you can clear the session in the middle of something. It goes away once the brief is written or the work is committed.
+
 ## Formats
 
 Some parts are fixed, because a script or the next session relies on them. They are marked with ◆. The rest is a guide.

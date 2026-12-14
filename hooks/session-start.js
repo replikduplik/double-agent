@@ -2,10 +2,11 @@
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
-const { dropOldFiles, readRole } = require("./role-store.js");
+const { dropOldFiles, readRole, takeSavedRole, writeRole } = require("./role-store.js");
 const { roleText } = require("./role-text.js");
 
 const MAX_STATUS_LINES = 30;
+const MAX_FILES = 10;
 const LINKED_FOLDERS = ["project", "docs/plans", "docs/reports", "docs/questions"];
 
 const input = JSON.parse(fs.readFileSync(0, "utf8"));
@@ -15,8 +16,21 @@ const statusFile = path.join(root, "project", "status.md");
 if (fs.existsSync(statusFile)) {
   dropOldFiles();
   const status = fs.readFileSync(statusFile, "utf8");
+  const unfinished = inProgress(status);
+
+  // The desktop app reports /clear as "startup", so every new session counts. Without unfinished
+  // work the saved role is out of date.
+  const isNewSession = input.source === "startup" || input.source === "clear";
+  const savedRole = isNewSession ? takeSavedRole() : undefined;
+  const goesOn = unfinished !== "" && savedRole === "idea";
+  if (goesOn) writeRole(input.session_id, savedRole);
+
   const context = [roleText(readRole(input.session_id))];
   const notices = [];
+  if (goesOn) {
+    context.push("This session starts in the idea role, not in build, because the user saved unfinished work in it.");
+    notices.push("continuing as the idea agent");
+  }
 
   for (const [kind, folder] of [["brief", "project/briefs/"], ["question", "docs/questions/"]]) {
     const items = openItems(status).filter(({ file }) => file.startsWith(folder));
@@ -28,10 +42,26 @@ if (fs.existsSync(statusFile)) {
   const pages = wikiPages();
   if (pages.length > 0) context.push(`Wiki pages, how the product works today:\n${pages.join("\n")}`);
 
+  if (unfinished && input.source !== "compact") {
+    context.push(
+      `Left unfinished by an earlier session. Tell the user before the first task and offer to go on. Remove a line from project/status.md once its brief is written or its work is committed:\n${unfinished}`,
+    );
+    notices.push("unfinished work was saved");
+  }
+
   // After compaction the session already knows the rest.
   if (input.source !== "compact") {
     const commits = git("log", "-5", "--format=%h %s");
     if (commits) context.push(`Latest commits:\n${commits}`);
+
+    // A resumed session knows its own changes.
+    const files = input.source === "resume" ? [] : uncommittedFiles();
+    if (files.length > 0) {
+      const more = files.length > MAX_FILES ? `\n- and ${files.length - MAX_FILES} more` : "";
+      context.push(
+        `Uncommitted files, perhaps unfinished work of an earlier session. Mention them to the user before the first task, and keep them out of commits they do not belong to:\n${files.slice(0, MAX_FILES).map((file) => `- ${file}`).join("\n")}${more}`,
+      );
+    }
 
     const problems = [...staleStatus(), ...longStatus(status), ...brokenLinks()];
     if (problems.length > 0) {
@@ -55,6 +85,18 @@ function openItems(status) {
     title,
     file: path.posix.join("project", link),
   }));
+}
+
+// What the "Save progress" button above the prompt had written down (register.tsx).
+function inProgress(status) {
+  return (/^## In progress[ \t]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(status)?.[1] ?? "").trim();
+}
+
+function uncommittedFiles() {
+  return git("-c", "core.quotePath=false", "status", "--porcelain")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => line.trim().replace(/^\S+\s+/, ""));
 }
 
 // Read from the files themselves, so there is no index that could go stale.

@@ -93,7 +93,7 @@ Both agents can read everything. They share two places, which hold facts rather 
 
 How the product is built, such as the main technical choices and the rules code must not break, has a short section in `CLAUDE.md`. When it outgrows that, it moves to `docs/architecture.md`.
 
-Every new session starts as the build agent. To switch, start a message with a prefix; the role then lasts for the whole session.
+A new session starts as the build agent, unless you saved unfinished work as the idea agent. To switch, start a message with a prefix; the role then lasts for the whole session.
 
 | Type | To become |
 |---|---|
@@ -103,7 +103,7 @@ Every new session starts as the build agent. To switch, start a message with a p
 `/double-agent:idea` and `/double-agent:build` do the same, and so does the button in the row above the prompt:
 
 ```text
-🔨 build · open brief: Restorable delete  [ Switch to idea ]
+🔨 build · 2 uncommitted · open brief: Restorable delete  [ Save progress ] [ Switch to idea ]
 ```
 
 The row always shows the current role and what is open. The button is hidden while Claude works, so a role never changes in the middle of a task.
@@ -119,9 +119,15 @@ flowchart LR
     brief -->|based on| decision["decision<br/><i>the lasting rule</i>"]
 ```
 
+## When can I clear the session?
+
+After a task is committed, or once a brief is written, any time: everything the next session needs is in the files.
+
+In the middle of something, press **Save progress** above the prompt first and wait until Claude says it is saved. It writes what is unfinished to `status.md` in a few lines: what you decided, what is only proposed and the next step. The next session tells you about it, offers to go on and starts in the role you saved in. Once the work is done, the lines are removed.
+
 ## What happens at session start
 
-The agent gets its role, the open briefs and questions, and the last five commits. The open ones are also shown to you. You get a warning when:
+The agent gets its role, the open briefs and questions, the last five commits and, if there are any, uncommitted files. The open ones are also shown to you. You get a warning when:
 
 - `status.md` has fallen behind the commits,
 - `status.md` is longer than 30 lines,
