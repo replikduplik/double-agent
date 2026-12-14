@@ -43,7 +43,7 @@ flowchart TB
         code["<b>Build</b><br/>code, tests, checks"]
         question["<b>Ask</b><br/>docs/questions/"]
         accept{"You try it"}
-        done["<b>Commit</b><br/>code, brief and<br/>status.md together"]
+        done["<b>Commit</b><br/>code, brief, wiki and<br/>status.md together"]
     end
 
     explore -->|topic is clear| wrap
@@ -70,8 +70,8 @@ flowchart LR
     buildAgent(["🔨 Build agent"])
 
     subgraph project["project/"]
-        knowledge["briefs/<br/>decisions/<br/>wiki/"]
-        status["status.md"]
+        knowledge["briefs/<br/>decisions/"]
+        status["status.md<br/>wiki/"]
     end
 
     subgraph rest["everything else"]
@@ -86,7 +86,10 @@ flowchart LR
     buildAgent -->|writes| src
 ```
 
-Both agents can read everything. `status.md` is the only file they share: a page of 30 lines at most that says where the project stands and which briefs and questions are open.
+Both agents can read everything. They share two places, which hold facts rather than decisions:
+
+- `status.md`, a page of 30 lines at most, says where the project stands and which briefs and questions are open.
+- `wiki/` says how the product works today, one short page per topic. It changes in the same commit as the code, and every new session gets the list of pages. So an agent opens one page instead of piecing the answer together from old briefs.
 
 Every new session starts as the build agent. To switch, start a message with a prefix; the role then lasts for the whole session.
 

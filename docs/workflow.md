@@ -49,7 +49,8 @@ sequenceDiagram
     Build->>You: result, and what was not verified
     You->>Build: tried it, works. commit
     Build->>Project: removes the brief from "Open briefs"
-    Build->>Git: one commit: code, brief, decision, status.md
+    Build->>Project: updates wiki/deleting.md if behaviour changed
+    Build->>Git: one commit: code, brief, decision, status.md, wiki
     end
 ```
 
@@ -66,7 +67,8 @@ sequenceDiagram
 | 16–17 Plan | Build | `docs/plans/YYYY-MM-DD-title.md` | New file, only for a large task |
 | 18 Build | Build | `src/`, tests | The work itself |
 | 21 Close | Build | `project/status.md` | The line leaves "Open briefs"; the rest is brought up to date |
-| 22 Commit | Build | git | Everything above in one commit |
+| 22 Describe | Build | `project/wiki/topic.md` | How the topic works now; only if behaviour changed |
+| 23 Commit | Build | git | Everything above in one commit. If the wiki page was forgotten, a hook stops the commit once |
 
 ### When something is unclear while building
 
@@ -88,7 +90,7 @@ Like open briefs, open questions are listed in `status.md`, so they are not forg
 | Where the project stands, what is open | `project/status.md` | both | Constantly; it describes only today |
 | What to build and how it is accepted | `project/briefs/2026-12-14-restorable-delete.md` | idea | Not by the build agent |
 | A rule that outlives one task | `project/decisions/001-soft-delete.md` | idea | Never rewritten, only marked "replaced by NNN" |
-| Product and design knowledge | `project/wiki/` | idea | Freely |
+| How the product works today | `project/wiki/deleting.md` | build; idea only to correct it | Together with the code |
 | How a large task will be done | `docs/plans/2026-12-14-restorable-delete.md` | build | While the task is open |
 | A topic waiting for your decision | `docs/questions/2026-12-15-title.md` | build | No; `status.md` tracks whether it is open |
 | What git cannot show | `docs/reports/2026-12-14-restorable-delete.md` | build | No |
@@ -157,6 +159,18 @@ Removing the to-do from the list: it cannot be undone.
 ```
 - ◆ When a decision changes, a new file is written and the old one gets a "replaced by NNN" note. Nothing else in the old file changes.
 
+### `project/wiki/topic.md`
+```markdown
+# Deleting
+
+- A deleted to-do can be restored; nothing is deleted for good.
+- Deleted to-dos do not show up in the tag filter.
+
+Last change: [Restorable delete](../briefs/2026-12-14-restorable-delete.md)
+```
+- ◆ The first line is the title. The list that each new session gets is made from these titles.
+- Only what is true today: no history, no reasons, nothing planned.
+
 ### `docs/plans/`, `docs/reports/`, `docs/questions/`
 ```markdown
 Brief: [Restorable delete](../../project/briefs/2026-12-14-restorable-delete.md)
@@ -192,6 +206,7 @@ flowchart RL
     status["<b>project/status.md</b><br/>open briefs and questions"]
     brief["<b>project/briefs/</b><br/>2026-12-14-restorable-delete.md"]
     decision["<b>project/decisions/</b><br/>001-soft-delete.md"]
+    wiki["<b>project/wiki/</b><br/>deleting.md"]
 
     commit -->|names| brief
     plan -->|links to| brief
@@ -200,6 +215,7 @@ flowchart RL
     status -->|"lists while open"| brief
     status -->|"lists while open"| question
     brief -->|based on| decision
+    wiki -->|last change| brief
 ```
 
 Newer files point to older ones, never the other way round, so an old file never has to be updated. To find everything that belongs to a brief, search for its file name.

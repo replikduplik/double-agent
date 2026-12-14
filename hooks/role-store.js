@@ -4,12 +4,15 @@ const path = require("node:path");
 
 const ROLES = ["idea", "build"];
 
-function roleFile(sessionId) {
+// One small file per session and kind, in the plugin's own data folder.
+function sessionFile(kind, sessionId) {
   const dataDir = process.env.CLAUDE_PLUGIN_DATA;
   if (!dataDir) throw new Error("CLAUDE_PLUGIN_DATA is not set");
   if (!/^[\w-]+$/.test(sessionId ?? "")) throw new Error("invalid session_id");
-  return path.join(dataDir, "roles", sessionId);
+  return path.join(dataDir, kind, sessionId);
 }
+
+const roleFile = (sessionId) => sessionFile("roles", sessionId);
 
 function writeRole(sessionId, role) {
   if (!ROLES.includes(role)) throw new Error(`unknown role: ${role}`);
@@ -37,16 +40,18 @@ function readRole(sessionId) {
   return readRecord(sessionId).role;
 }
 
-// Sessions are not told when they end for good, so old role files are dropped by age.
-function dropOldRoles(maxAgeDays = 90) {
-  const folder = path.dirname(roleFile("any"));
-  if (!fs.existsSync(folder)) return;
+// Sessions are not told when they end for good, so old files are dropped by age.
+function dropOldFiles(maxAgeDays = 90) {
   const oldest = Date.now() - maxAgeDays * 24 * 60 * 60 * 1000;
-  for (const name of fs.readdirSync(folder)) {
-    const file = path.join(folder, name);
-    const stat = fs.statSync(file, { throwIfNoEntry: false });
-    if (stat && stat.mtimeMs < oldest) fs.rmSync(file, { force: true });
+  for (const kind of ["roles", "reminders"]) {
+    const folder = path.dirname(sessionFile(kind, "any"));
+    if (!fs.existsSync(folder)) continue;
+    for (const name of fs.readdirSync(folder)) {
+      const file = path.join(folder, name);
+      const stat = fs.statSync(file, { throwIfNoEntry: false });
+      if (stat && stat.mtimeMs < oldest) fs.rmSync(file, { force: true });
+    }
   }
 }
 
-module.exports = { dropOldRoles, readRecord, readRole, writeRole };
+module.exports = { dropOldFiles, readRecord, readRole, sessionFile, writeRole };

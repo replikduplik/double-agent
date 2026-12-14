@@ -359,3 +359,80 @@ test("Claude cannot change the role by writing the role file", () => {
   assert.equal(shellDenied(`echo idea > "${file}"`), true);
   assert.equal(shellDenied(`rm -rf "${path.dirname(file)}"`), true);
 });
+
+test("both roles may write wiki pages", () => {
+  assert.equal(denied("project/wiki/search.md"), false);
+  assert.equal(shellDenied("mkdir -p project/wiki && echo x > project/wiki/search.md"), false);
+  assert.equal(shellDenied("mkdir -p project/briefs"), true);
+  assert.equal(denied("project/wikipedia.md"), true);
+  setRole("idea");
+  assert.equal(denied("project/wiki/search.md"), false);
+});
+
+test("a new session gets the list of wiki pages, also after compaction", () => {
+  const wiki = path.join(root, "project", "wiki");
+  assert.doesNotMatch(start().hookSpecificOutput.additionalContext, /Wiki pages/);
+  fs.mkdirSync(wiki);
+  fs.writeFileSync(path.join(wiki, "search.md"), "# Arama\n\n- text\n");
+  fs.writeFileSync(path.join(wiki, "adding.md"), "no title");
+  for (const source of ["startup", "compact"]) {
+    const out = start(source);
+    assert.match(out.hookSpecificOutput.additionalContext, /today:\n- adding: project\/wiki\/adding\.md\n- Arama: project\/wiki\/search\.md/);
+    assert.equal(out.systemMessage, undefined);
+  }
+});
+
+const COMMIT = "git commit -q -F - <<'E'\nfeat: x\n\nBrief: 2026-12-14-search\nE";
+function reminded(command, session_id = "s1") {
+  const r = run("wiki-reminder.js", { tool_name: "Bash", tool_input: { command }, session_id });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout !== "";
+}
+const stage = (file, text = "x") => {
+  fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+  fs.writeFileSync(path.join(root, file), text);
+  git("add", file);
+};
+
+test("a commit that forgets the wiki is stopped once", () => {
+  git("init", "-q", "-b", "main");
+  commit("project/status.md", "chore: start");
+  stage("src/a.js");
+  assert.equal(reminded("git status"), false);
+  assert.equal(reminded("git commit -m 'fix: no brief'"), false);
+  assert.equal(reminded(COMMIT), true);
+  assert.equal(reminded(COMMIT), false);
+  assert.equal(reminded(COMMIT, "s2"), true);
+  assert.equal(reminded(COMMIT.replace("12-14-search", "12-15-other")), true);
+});
+
+test("a commit with a wiki page or without code is left alone", () => {
+  git("init", "-q", "-b", "main");
+  commit("project/status.md", "chore: start");
+  stage("docs/plans/a.md");
+  stage("CLAUDE.md");
+  assert.equal(reminded(COMMIT), false);
+  stage("src/a.js");
+  stage("project/wiki/search.md");
+  assert.equal(reminded(COMMIT), false);
+});
+
+test("files that the command itself adds count too", () => {
+  git("init", "-q", "-b", "main");
+  commit("project/status.md", "chore: start");
+  fs.mkdirSync(path.join(root, "src"));
+  fs.writeFileSync(path.join(root, "src", "a.js"), "x");
+  assert.equal(reminded(COMMIT), false);
+  assert.equal(reminded(`git add . && ${COMMIT}`), true);
+  assert.equal(reminded("git add . && git commit -m 'feat: y' -m 'Brief: 2026-12-14-two'"), true);
+});
+
+test("no wiki reminder when project/ is kept out of git or the layout is missing", () => {
+  git("init", "-q", "-b", "main");
+  fs.writeFileSync(path.join(root, ".gitignore"), "project/\n");
+  stage("src/a.js");
+  assert.equal(reminded(COMMIT), false);
+  fs.rmSync(path.join(root, ".gitignore"));
+  fs.rmSync(path.join(root, "project", "status.md"));
+  assert.equal(reminded(COMMIT), false);
+});

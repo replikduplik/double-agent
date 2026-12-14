@@ -22,7 +22,7 @@ my-app/
 │   ├── status.md          entry point, 30 lines at most
 │   ├── briefs/            2026-12-14-search-filter.md
 │   ├── decisions/         003-search-runs-on-server.md
-│   └── wiki/              product and design knowledge
+│   └── wiki/              search.md: how the product works today
 ├── docs/                  the build agent's area
 │   ├── plans/             implementation plans for large tasks
 │   ├── reports/           only when needed
@@ -35,13 +35,20 @@ File names are in English. Setup asks which language the content should use.
 | | Build agent (default) | Idea agent |
 |---|---|---|
 | Starts with | Every new session; `build:` to switch back | `idea:` at the start of a message |
-| Writes | Everything outside `project/`, plus `project/status.md` | Only `project/` |
-| Cannot write | Briefs, decisions, wiki | Code, settings, `docs/` |
+| Writes | Everything outside `project/`, plus `project/status.md` and `project/wiki/` | Only `project/` |
+| Cannot write | Briefs, decisions | Code, settings, `docs/` |
 | Hands over through | `docs/questions/` | `project/briefs/` |
 
 The prefix only counts at the very start of a message, and the role lasts for the whole session, so it is not repeated in later messages. The commands `/double-agent:idea` and `/double-agent:build` do the same. `/clear` opens a new session, so the role returns to the default.
 
 **`status.md` is shared.** It holds facts, not decisions. If only the idea agent could update it, it would go stale again during a run of build sessions, which is exactly what happened in the first project.
+
+**The wiki is shared for the same reason.** A brief says what was wanted at the time, so after a few changes the current behaviour is spread over several briefs. A wiki page says it in one place: one topic, a few lines, only what is true today. It stays current because it changes together with the code:
+
+- The build agent updates the page when the user accepts work that changes behaviour. A fix that makes the product do what the page already says leaves it alone.
+- There is no index to maintain. Each new session gets the list of pages, read from the files themselves.
+- A topic gets its page the first time work changes it. Older topics are not written up in bulk.
+- If a page and the code disagree, the agent asks the user which one is right.
 
 ## Workflow
 1. **Explore:** Starts with `idea:`. The agent first asks once, openly, why the user wants this, without options that could steer the answer, and accepts what it hears. After that it asks one question per message, offers two options at most with a recommendation, and writes no files.
@@ -49,7 +56,7 @@ The prefix only counts at the very start of a message, and the role lasts for th
 3. **Brief:** Written after approval: goal, scope, out of scope, done when. The brief answers what and why; how to do it (the plan) is up to the build agent. A subagent that has not seen the conversation then reads the brief as if it had to build it and lists what it would have to ask. Every brief gets this check, because work too small for it needs no brief. A lasting choice also gets a decision file. A conversation without a decision produces no brief.
 4. **Build:** A new session announces the open briefs and questions. When the user asks, the build agent reads `status.md` and the brief, then starts. For a large task it first writes a plan and waits for approval.
 5. **Verify:** The build agent runs the project's own checks after its last change, goes through "Done when" line by line, and reports what it saw and what it could not verify. The user tries the result.
-6. **Record:** Once the user accepts, the task leaves the "Open briefs" list in `status.md`. `status.md`, the brief and the code go into the same commit.
+6. **Record:** Once the user accepts, the task leaves the "Open briefs" list in `status.md`. `status.md`, the brief, the code and, if behaviour changed, the wiki page go into the same commit.
 
 Open work is listed in `status.md` rather than in the brief files, because the build agent cannot edit briefs and so could not close a finished task there.
 
@@ -62,6 +69,7 @@ Open work is listed in `status.md` rather than in the brief files, because the b
 |---|---|
 | Work that was done | Commit message |
 | Current state, next work | `project/status.md` |
+| How the product works today | `project/wiki/`, one page per topic |
 | A lasting choice and its reason | `project/decisions/NNN-title.md`, one file per decision |
 | Work to do and how it will be accepted | `project/briefs/` |
 | Deviations, unverified points, abandoned approaches | `docs/reports/`, only when there is one |
@@ -83,17 +91,18 @@ This way the reason for a line of code is found through commit → brief → dec
 **When is a task finished?** Not when it is committed, but when the user accepts it. Its line then leaves the "Open briefs" list in the same commit as the code. A commit made before that keeps the line but still updates the rest of `status.md`, so the next session does not get an outdated picture. Look in `status.md` for open work and in the commits for the details of finished work.
 
 ## Checks
-There are four hooks. A hook is a small script that Claude Code runs by itself at certain moments.
+There are five hooks. A hook is a small script that Claude Code runs by itself at certain moments.
 
 1. **Role command** (`UserPromptExpansion`): When the user types a role command, the role is stored under the session's id. This event only fires for commands the user types. The commands also carry `disable-model-invocation: true`, so Claude cannot change its role this way.
 2. **Prefix** (`UserPromptSubmit`): `idea:` or `build:` at the start of a message changes the role and adds that role's instructions. A prefix inside pasted text does not count. The documentation does not say whether messages from other sessions fire this event; still to be tried.
 3. **Area guard** (`PreToolUse`): If a path is outside the role's area, the write is blocked and the reason is given. Example: "The build agent cannot write "project/decisions/004-x.md". … put open decisions in docs/questions/ instead."
-4. **Session start** (`SessionStart`): Gives the agent its role's instructions, the open briefs and questions, and the last five commits. It also checks the following and tells the user about any problem:
+4. **Wiki reminder** (`PreToolUse`): Stops a commit that names a brief and changes code but no wiki page. It does so once per brief in a session: only the agent can judge whether behaviour changed, so if nothing did, the same commit goes through on the second try. It cannot tell whether a page is right, and it does not see commits without a `Brief:` line, commit messages read from a file or commits the user makes in a terminal.
+5. **Session start** (`SessionStart`): Gives the agent its role's instructions, the open briefs and questions, the list of wiki pages, and the last five commits. It also checks the following and tells the user about any problem:
    - **Staleness:** the number of commits that touched anything outside `project/` since `status.md` was last committed. Merges are not counted, and neither are commits that name their brief, because the build agent brings `status.md` up to date for those. A brief that is listed and closed between two commits leaves no trace in `status.md`, so without this rule every finished brief would look like a missed update. Example: "project/status.md is 15 commit(s) behind". If `project/` is not in git this cannot be worked out, and there is no warning.
    - **Length:** `status.md` should not exceed 30 lines.
    - **Broken links:** links to missing files in `project/` and in the plans, reports and questions under `docs/`.
 
-   After the conversation is compacted, only the instructions and the open briefs and questions are added again.
+   After the conversation is compacted, only the instructions, the open briefs and questions and the list of wiki pages are added again.
 
 Roles are stored in the plugin's own data folder (`CLAUDE_PLUGIN_DATA`), not in the repository. The guard also blocks Claude from writing there, so it cannot change its role by editing the file.
 
@@ -146,6 +155,8 @@ In the terminal with Claude Code 2.1.346, in temporary sample projects, with Hai
 | Desktop app, real user: setup, switching with `idea:`, brief, decision and fresh-eyes check | ✓ six real gaps found in the brief, no reason made up; the agent asked "why" twice, which annoyed the user, so it now asks once |
 | A commit before the whole brief is accepted: the brief stays open, `status.md` is brought up to date | ✗ in the first real project, `status.md` still said there was no code; after the rule was added, ✓ in two of two sample projects |
 | Desktop app, real user: a full round from the switch button to a closed brief | ✓ the brief's line left `status.md`, the brief and the code went into one commit that names it |
+| Wiki, in one sample project with Sonnet | ✓ closing a brief added the page in the same commit; a bug was fixed by comparing the code with the page, which stayed as it was; the idea agent answered from the page without opening old briefs |
+| A commit without a wiki page | ✓ stopped once, then went through; in one of two tries behaviour had changed and the agent still added no page, but told the user |
 | The role row: drawing, button, hidden while working, no row without the layout | ✓ with the mod test kit; seen in the desktop app by a real user, where pressing the button changed the stored role |
 | The next message after the button brings the new role | ✓ in a real session, with the role file written by hand instead of a press |
 | The guard script is broken | ✓ writes blocked |

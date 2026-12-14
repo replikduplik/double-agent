@@ -2,7 +2,7 @@
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
-const { dropOldRoles, readRole } = require("./role-store.js");
+const { dropOldFiles, readRole } = require("./role-store.js");
 const { roleText } = require("./role-text.js");
 
 const MAX_STATUS_LINES = 30;
@@ -13,7 +13,7 @@ const root = process.env.CLAUDE_PROJECT_DIR;
 const statusFile = path.join(root, "project", "status.md");
 
 if (fs.existsSync(statusFile)) {
-  dropOldRoles();
+  dropOldFiles();
   const status = fs.readFileSync(statusFile, "utf8");
   const context = [roleText(readRole(input.session_id))];
   const notices = [];
@@ -24,6 +24,9 @@ if (fs.existsSync(statusFile)) {
     context.push(`Open ${kind}s:\n${items.map(({ title, file }) => `- ${title}: ${file}`).join("\n")}`);
     notices.push(`${items.length} open ${kind}(s): ${items.map(({ title }) => title).join(", ")}`);
   }
+
+  const pages = wikiPages();
+  if (pages.length > 0) context.push(`Wiki pages, how the product works today:\n${pages.join("\n")}`);
 
   // After compaction the session already knows the rest.
   if (input.source !== "compact") {
@@ -52,6 +55,16 @@ function openItems(status) {
     title,
     file: path.posix.join("project", link),
   }));
+}
+
+// Read from the files themselves, so there is no index that could go stale.
+function wikiPages() {
+  return markdownFiles(path.join(root, "project", "wiki"))
+    .sort()
+    .map((file) => {
+      const title = /^# (.+)$/m.exec(fs.readFileSync(file, "utf8"))?.[1] ?? path.basename(file, ".md");
+      return `- ${title}: ${path.relative(root, file)}`;
+    });
 }
 
 // Returns "" outside a git repository or before the first commit.

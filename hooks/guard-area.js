@@ -51,15 +51,17 @@ function findViolation() {
     // macOS and Windows ignore case in paths: "Project/x" is the same file as "project/x".
     const lower = relative.toLowerCase();
     const inIdeaArea = lower === "project" || lower.startsWith(`project${path.sep}`);
-    const isStatus = lower === path.join("project", "status.md");
+    // Facts that change with the code: where the project stands and how the product works.
+    const wiki = path.join("project", "wiki");
+    const isShared = lower === path.join("project", "status.md") || lower === wiki || lower.startsWith(wiki + path.sep);
     const rule = "Do not try another way to write it. Only the user can change the role.";
 
     if (role === "idea" && !inIdeaArea) {
       return `The idea agent only writes under project/. "${name}" belongs to the build agent: describe the work in project/briefs/ instead. ${rule}`;
     }
     // The project folder itself contains project/, so moving or deleting it counts too.
-    if (role === "build" && (relative === "" || (inIdeaArea && !isStatus))) {
-      return `The build agent cannot write "${name}". Under project/ it may only update status.md: put open decisions in docs/questions/ instead. ${rule}`;
+    if (role === "build" && (relative === "" || (inIdeaArea && !isShared))) {
+      return `The build agent cannot write "${name}". Under project/ it may only update status.md and wiki/: put open decisions in docs/questions/ instead. ${rule}`;
     }
   }
   return null;
