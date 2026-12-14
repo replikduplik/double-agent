@@ -17,13 +17,14 @@ Who it is for: anyone who runs a project with Claude Code, alone or in a small t
 ## Folder layout
 ```text
 my-app/
-├── CLAUDE.md              rules and reading order
+├── CLAUDE.md              rules, reading order, technical foundation
 ├── project/               the idea agent's area
 │   ├── status.md          entry point, 30 lines at most
 │   ├── briefs/            2026-12-14-search-filter.md
 │   ├── decisions/         003-search-runs-on-server.md
 │   └── wiki/              search.md: how the product works today
 ├── docs/                  the build agent's area
+│   ├── architecture.md    only when it outgrows CLAUDE.md
 │   ├── plans/             implementation plans for large tasks
 │   ├── reports/           only when needed
 │   └── questions/         topics waiting for a decision
@@ -70,11 +71,14 @@ Open work is listed in `status.md` rather than in the brief files, because the b
 | Work that was done | Commit message |
 | Current state, next work | `project/status.md` |
 | How the product works today | `project/wiki/`, one page per topic |
-| A lasting choice and its reason | `project/decisions/NNN-title.md`, one file per decision |
+| Lasting technical choices and the rules code must not break | `CLAUDE.md`, "Technical foundation"; `docs/architecture.md` once it outgrows 15 lines |
+| A lasting product choice and its reason | `project/decisions/NNN-title.md`, one file per decision |
 | Work to do and how it will be accepted | `project/briefs/` |
 | Deviations, unverified points, abandoned approaches | `docs/reports/`, only when there is one |
 
 A decision that changes is not deleted. A new one is written and the old one gets the note "replaced by 007".
+
+**Three places answer three questions.** The wiki says what the product does, the technical foundation how it is built, and the decisions why the product is the way it is. The technical foundation starts as a section of `CLAUDE.md`, because every session reads that file anyway and a small project needs only a few lines. What makes it grow is the number of rules, not the number of files. It holds only what exists now, since an agent may take a planned library for an installed one. It changes in the same commit as the code. A rule that a command can check belongs in the project's checks as well, because a written rule can be overlooked.
 
 **`status.md` describes only the present.** It keeps no list of finished work; that lives in commits and briefs.
 
@@ -157,6 +161,8 @@ In the terminal with Claude Code 2.1.346, in temporary sample projects, with Hai
 | Desktop app, real user: a full round from the switch button to a closed brief | ✓ the brief's line left `status.md`, the brief and the code went into one commit that names it |
 | Wiki, in one sample project with Sonnet | ✓ closing a brief added the page in the same commit; a bug was fixed by comparing the code with the page, which stayed as it was; the idea agent answered from the page without opening old briefs |
 | A commit without a wiki page | ✓ stopped once, then went through; in one of two tries behaviour had changed and the agent still added no page, but told the user |
+| Technical foundation, in sample projects with Sonnet | ✓ written with the first brief of an empty project; a request that would break one of its rules was stopped with a question; setup proposed it from existing code. Moving it to `docs/architecture.md` has not been tried |
+| Setup where an architecture document exists | ✗ repeated its content at first; after the rule was made stricter, ✓ in two of two tries it only pointed to the document |
 | The role row: drawing, button, hidden while working, no row without the layout | ✓ with the mod test kit; seen in the desktop app by a real user, where pressing the button changed the stored role |
 | The next message after the button brings the new role | ✓ in a real session, with the role file written by hand instead of a press |
 | The guard script is broken | ✓ writes blocked |

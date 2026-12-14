@@ -91,6 +91,8 @@ Both agents can read everything. They share two places, which hold facts rather 
 - `status.md`, a page of 30 lines at most, says where the project stands and which briefs and questions are open.
 - `wiki/` says how the product works today, one short page per topic. It changes in the same commit as the code, and every new session gets the list of pages. So an agent opens one page instead of piecing the answer together from old briefs.
 
+How the product is built, such as the main technical choices and the rules code must not break, has a short section in `CLAUDE.md`. When it outgrows that, it moves to `docs/architecture.md`.
+
 Every new session starts as the build agent. To switch, start a message with a prefix; the role then lasts for the whole session.
 
 | Type | To become |
