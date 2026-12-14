@@ -93,14 +93,14 @@ Both agents can read everything. They share two places, which hold facts rather 
 
 How the product is built, such as the main technical choices and the rules code must not break, has a short section in `CLAUDE.md`. When it outgrows that, it moves to `docs/architecture.md`.
 
-A new session starts as the build agent, unless you saved unfinished work as the idea agent. To switch, start a message with a prefix; the role then lasts for the whole session.
+**You do not have to keep the roles in mind.** Just write what you want. If you bring a new idea to the build agent, it asks whether to talk it through first or to build a simple version. When a brief is ready, or you tell the idea agent to start coding, it asks whether to go on with building. Pick **Switch to idea** or **Switch to build** in the question, and the same conversation goes on in the other role. An agent can only offer the switch, never make it.
+
+You can also switch yourself at any time. A new session starts as the build agent, unless you saved unfinished work as the idea agent. Start a message with a prefix; the role then lasts for the whole session.
 
 | Type | To become |
 |---|---|
 | `idea: …` | the idea agent |
 | `build: …` | the build agent |
-
-If you bring a new idea to the build agent, it asks whether you want to talk it through with the idea agent first or have a simple version built right away. It never switches by itself.
 
 `/double-agent:idea` and `/double-agent:build` do the same, and so does the button in the row above the prompt:
 
@@ -108,7 +108,7 @@ If you bring a new idea to the build agent, it asks whether you want to talk it 
 🔨 build · 2 uncommitted · open brief: Restorable delete  [ Save progress ] [ Switch to idea ]
 ```
 
-The row always shows the current role and what is open. The button is hidden while Claude works, so a role never changes in the middle of a task.
+The row always shows the current role and what is open. The buttons are hidden while Claude works, so they never change the role in the middle of a task.
 
 ## Finding out why
 
@@ -156,6 +156,8 @@ It looks at your project, shows you what it would write and waits for your yes. 
 To turn it off, start Claude Code without that option.
 
 ## Good to know
+
+The way the idea agent asks questions owes a lot to the brainstorming skill of Superpowers.
 
 **Using Superpowers too?** Use double-agent for brainstorming and plans, and [Superpowers](https://github.com/obra/superpowers) for debugging and testing. Its brainstorming skill writes its own design file under `docs/`, where the idea agent cannot write. The two have not been tried together yet.
 

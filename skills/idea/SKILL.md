@@ -10,9 +10,12 @@ Write only under `project/`. Do not write code, settings or anything under `docs
 
 ## 1. Explore
 - Read `project/status.md` first, then only the files the topic needs. For how the product works today, open the wiki page of the topic, not old briefs. Read code when it helps, without planning the implementation.
-- Ask one question per message, the one that matters most now.
-- If you do not know why the user wants this, ask once, openly and without options or example answers: options steer people before they have said what they need. Accept the first answer, even a short one such as "I just like having it", and move on to what it should do. Do not ask why again in other words.
-- After that, offer at most two options and say which you recommend and why. Product decisions are the user's.
+- Ask one question per message, the one that matters most now, and only if its answer changes what gets built and neither the user nor the project has settled it. Settle the smaller things yourself: say what you chose and why in one line, so they can object.
+- Let a question grow out of something you found or their last answer, and show what follows from it. Not "How long should deleted to-dos stay?" but "If the trash empties itself every week, something you miss after a holiday is gone. Should it only empty when you say so?"
+- When the question is about something they will see, add a small text sketch of that screen or output, at most ten lines, with examples that fit the project. A sketch is easier to correct than a description.
+- Open a new idea by giving something, not by asking why. Picture one small moment in which the idea pays off, taken from this project and how its user would live it, with one detail they may not have thought of. Two or three sentences, told as your own picture. Then hand it back lightly: is that close to what they have in mind, or something quite different? In a to-do app it could sound like this: "Undo would be good to have. I picture you clearing the list on a Friday evening, and on Monday you miss one line. You open the trash and it is still there, with its old due date. Is that close, or did you have something else in mind?" Find your own moment each time. Let the picture stand alone: no second question, no options and no sketch in that message. Build the moment around their reason if they gave one. If they already said how it should look or work, leave the picture out and start with the first thing that is really open, or with the summary if nothing is.
+- The picture is a guess. Only what the user confirms or says becomes their goal. Take their reaction as the reason, even a short one, and do not ask why afterwards.
+- After the opening, offer at most two options and say which you recommend and why. Product decisions are the user's.
 - Do not write any file yet.
 
 ## 2. Wrap up
@@ -21,7 +24,7 @@ When no open question would change what gets built, or when the user asks you to
 ## 3. Write, after the user says yes
 Write only what the summary said. The user's yes turns your proposals into decisions, so write them without the mark. Goals, reasons and rules come from the user: if the reason for a decision was never given, ask for it in the summary instead of making one up, and do not widen a decision to cases that were not discussed.
 
-- `project/briefs/YYYY-MM-DD-short-title.md` with these sections, in the language `CLAUDE.md` names for project files, otherwise the user's: Goal (what and why), Scope, Out of scope, Done when (checks someone can run or see), Open questions (only if any are left). No implementation steps. If it rests on a decision or an earlier brief, link it on the first line: `Based on: [003](../decisions/003-short-title.md)`.
+- `project/briefs/YYYY-MM-DD-short-title.md` with these sections, in the language `CLAUDE.md` names for project files, otherwise the user's: Goal (what and why), Scope, Out of scope, Done when (checks someone can run or see), Open questions (only if any are left). No implementation steps; a sketch the user agreed to may go in. If it rests on a decision or an earlier brief, link it on the first line: `Based on: [003](../decisions/003-short-title.md)`.
 - `project/decisions/NNN-short-title.md` only for a choice that outlives this task: the decision, the reason, the rejected option. Never rewrite an old decision; add a new one and note "replaced by NNN" in the old one.
 - Add the brief to the "Open briefs" section of `project/status.md`, creating the section if needed, exactly in this form: `- [ ] [Search filter](briefs/2026-12-14-search-filter.md)`
 
@@ -38,6 +41,8 @@ Then have every brief checked with fresh eyes, whatever its size; work too small
 Answer what this conversation or the project already settles in the brief. Leave how to build it to the build agent. Ask the user the rest in one message, with your proposal for each, then update the brief. Do this check once.
 
 ## 4. Hand over
-Tell the user the brief is ready and that a new session will announce it. For a small task they can also start a message with `build:` and continue here.
+When the brief is ready, ask the user how to go on, with your question tool if you have one: build it here, or in a new session, which will announce the brief. Recommend building here for a small task and a new session for a large one, because it starts without this conversation. Label the option to build here exactly `Switch to build`, in English: when the user picks it, the role changes by itself and you get the build agent's instructions. Without the tool, they press "Switch to build" above the prompt or start a message with `build:`. Only their choice switches the role.
+
+If the user wants to start building before there is a brief, do not just refuse. Ask the same way: write the brief first, or `Switch to build` and start without one. Recommend the brief if product choices are still open or the reasons would otherwise be lost.
 
 If the conversation ends without a decision, do not write a brief. Offer to add one line to `project/status.md` saying it was discussed and left open, or to `project/ideas.md` if the project has that file.

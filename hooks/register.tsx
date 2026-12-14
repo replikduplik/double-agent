@@ -35,6 +35,13 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // The user may have switched the role with their answer, in the middle of the turn.
+  on('classic.PostToolUse', async ($, e, next) => {
+    const result = await next(e)
+    if (e.tool_name === 'AskUserQuestion') await refresh($)
+    return result
+  })
+
   // The turn may have added or closed a brief.
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)

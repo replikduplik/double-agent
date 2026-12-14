@@ -53,7 +53,7 @@ The prefix only counts at the very start of a message, and the role lasts for th
 - If a page and the code disagree, the agent asks the user which one is right.
 
 ## Workflow
-1. **Explore:** Starts with `idea:`. The agent first asks once, openly, why the user wants this, without options that could steer the answer, and accepts what it hears. After that it asks one question per message, offers two options at most with a recommendation, and writes no files.
+1. **Explore:** Starts with `idea:`. The agent opens with a small picture of a moment in which the idea pays off in this project and asks whether that is close. An open "why do you want this?" was tried first; it put the work on the user and felt like an interview. A picture can steer, so the agent tells it as its own guess, leaves room for something quite different, and only what the user confirms becomes the goal. After that it asks only what changes the result, lets a question grow out of something it found, and sketches screens in text. These three ideas come from the brainstorming skill of [Superpowers](https://github.com/obra/superpowers); its long design documents and playbacks were left out to keep this small. It asks one question per message, offers two options at most with a recommendation, and writes no files.
 2. **Wrap up:** When the topic is clear, or when the user asks, it sums up what was decided, what is out of scope and what is still open, names the files it would write and asks for approval. What the agent filled in is marked as a proposal, apart from the user's own decisions. It asks for a missing reason instead of making one up. It goes by how settled the topic is, not by the number of messages.
 3. **Brief:** Written after approval: goal, scope, out of scope, done when. The brief answers what and why; how to do it (the plan) is up to the build agent. A subagent that has not seen the conversation then reads the brief as if it had to build it and lists what it would have to ask. Every brief gets this check, because work too small for it needs no brief. A lasting choice also gets a decision file. A conversation without a decision produces no brief.
 4. **Build:** A new session announces the open briefs and questions. When the user asks, the build agent reads `status.md` and the brief, then starts. For a large task it first writes a plan and waits for approval.
@@ -96,7 +96,7 @@ This way the reason for a line of code is found through commit → brief → dec
 **When is a task finished?** Not when it is committed, but when the user accepts it. Its line then leaves the "Open briefs" list in the same commit as the code. A commit made before that keeps the line but still updates the rest of `status.md`, so the next session does not get an outdated picture. Look in `status.md` for open work and in the commits for the details of finished work.
 
 ## Checks
-There are five hooks. A hook is a small script that Claude Code runs by itself at certain moments.
+There are six hooks. A hook is a small script that Claude Code runs by itself at certain moments.
 
 1. **Role command** (`UserPromptExpansion`): When the user types a role command, the role is stored under the session's id. This event only fires for commands the user types. The commands also carry `disable-model-invocation: true`, so Claude cannot change its role this way.
 2. **Prefix** (`UserPromptSubmit`): `idea:` or `build:` at the start of a message changes the role and adds that role's instructions. A prefix inside pasted text does not count. The documentation does not say whether messages from other sessions fire this event; still to be tried.
@@ -108,8 +108,14 @@ There are five hooks. A hook is a small script that Claude Code runs by itself a
    - **Broken links:** links to missing files in `project/` and in the plans, reports and questions under `docs/`.
 
    After the conversation is compacted, only the instructions, the open briefs and questions and the list of wiki pages are added again.
+6. **Answer** (`PostToolUse` on the question tool): When the user picks "Switch to idea" or "Switch to build" in a question, the role changes and the agent gets that role's instructions.
 
 Roles are stored in the plugin's own data folder (`CLAUDE_PLUGIN_DATA`), not in the repository. The guard also blocks Claude from writing there, so it cannot change its role by editing the file.
+
+### Switching without remembering to
+The user who designed this kept forgetting to switch, and after choosing the idea agent in a question still had to press a button. Now the agents ask when the other role is needed, and the answer itself switches. The hook reacts only to what the user picked, so an agent can offer the switch but not make it. The prefixes and the button remain as shortcuts. Where Claude has no question tool, the user still needs one of them.
+
+The idea agent asks when a brief is ready, and when the user wants to start coding without one.
 
 ### A new idea that reaches the build agent
 Every session starts as build, so a new idea often lands there. The build agent then asks: talk it through with the idea agent first, or build a simple version? The test is whether several product choices are still open. Fixes, technical work and settled requests are done directly, and one open choice is one question.
@@ -173,7 +179,7 @@ In the terminal with Claude Code 2.1.346, in temporary sample projects, with Hai
 | A subagent checks the brief with fresh eyes | ✓ skipped while there was a size limit for it; with the rule "every brief", done in two tries out of two, and it found a real gap in one |
 | The build agent reports evidence for each "Done when" line and names what it did not verify | ✓ one try |
 | Setup in an existing project with its own `CLAUDE.md`, and the proposal in an empty folder | ✓ nothing written before approval, existing lines untouched, a second run stopped |
-| Desktop app, real user: setup, switching with `idea:`, brief, decision and fresh-eyes check | ✓ six real gaps found in the brief, no reason made up; the agent asked "why" twice, which annoyed the user, so it now asks once |
+| Desktop app, real user: setup, switching with `idea:`, brief, decision and fresh-eyes check | ✓ six real gaps found in the brief, no reason made up; the agent asked "why" twice, which annoyed the user, so it then asked once and later stopped asking |
 | A commit before the whole brief is accepted: the brief stays open, `status.md` is brought up to date | ✗ in the first real project, `status.md` still said there was no code; after the rule was added, ✓ in two of two sample projects |
 | Desktop app, real user: a full round from the switch button to a closed brief | ✓ the brief's line left `status.md`, the brief and the code went into one commit that names it |
 | Wiki, in one sample project with Sonnet | ✓ closing a brief added the page in the same commit; a bug was fixed by comparing the code with the page, which stayed as it was; the idea agent answered from the page without opening old briefs |
@@ -183,6 +189,9 @@ In the terminal with Claude Code 2.1.346, in temporary sample projects, with Hai
 | Setup moves an existing project over (a copy of a real one: 23 decisions, a roadmap, an ideas list, architecture, an untracked handoff note), with Opus | ✗ the instructions were first in a separate file that Claude had no permission to read; now they are part of the skill. Then ✓: every decision kept its number and text, apart from two changed paths and one note the agent added, which the rules now forbid; no reference to a removed file was left; the untracked note stayed; only Markdown changed; a new session announced the briefs and questions |
 | The role row: drawing, button, hidden while working, no row without the layout | ✓ with the mod test kit; seen in the desktop app by a real user, where pressing the button changed the stored role |
 | Work saved as idea, then new sessions | ✓ the first one started as idea and "approved, write it" was enough to get the brief; the unfinished line left `status.md`, and the session after that was build again |
+| A new idea to the build agent, switching only by answering its questions (Sonnet, answers sent by a script) | ✓ idea talk, brief, then working code with tests in one session, without a prefix or the button. "Let's code" without a brief: it asked first, then built after the switch |
+| Opening an idea with a picture: ten first messages with Sonnet, Opus and Haiku | ✓ each picture came from the project, and "no, I only want to see a count" was taken without asking why. At first the agent copied the example from the instructions and pictured a request that was already described in detail; both are fixed |
+| The same idea talked through with the old and the new questions, in a copy of a real app | ✓ the new talk raised how a recommendation is made, or showed a sketch of the screen with the search inside a shelf; the old one asked one abstract question. Sonnet put options under the opening picture, so the picture now stands alone |
 | Ten messages to the build agent in two sample projects: new ideas, fixes, technical work, small and vague requests | Sonnet ✓ 10 of 10. Haiku 8 of 10: it asked for all three new ideas, but guessed a limit instead of asking for it, and tidied code when the request was vague |
 | "Save progress", with its text sent as a message: an idea talk without a brief, then half-finished code, then a new session | ✓ decisions and proposals were kept apart, the older note stayed when the second was added, and the new session described both and offered to go on. Pressing the button was then tried in the desktop app: the note was written, and after `/clear` the new session told it |
 | The next message after the button brings the new role | ✓ in a real session, with the role file written by hand instead of a press |

@@ -500,3 +500,26 @@ test("work saved as build goes on as build", () => {
   assert.doesNotMatch(openSession("s2").hookSpecificOutput.additionalContext, /starts in the idea role/);
   assert.equal(denied("src/app.js", { session_id: "s2" }), false);
 });
+
+function answer(text, extra = {}) {
+  const r = run("role-from-answer.js", { tool_name: "AskUserQuestion", tool_response: { answers: { "How shall we go on?": text } }, ...extra });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout === "" ? null : JSON.parse(r.stdout);
+}
+
+test("picking the switch in a question changes the role and brings its instructions", () => {
+  const toIdea = answer("Switch to idea");
+  assert.match(toIdea.hookSpecificOutput.additionalContext, /You are now the idea agent/);
+  assert.equal(denied("src/app.js"), true);
+  assert.equal(answer("Switch to idea"), null);
+  assert.match(answer("Switch to build (Recommended)").hookSpecificOutput.additionalContext, /You are the build agent/);
+  assert.equal(denied("src/app.js"), false);
+});
+
+test("other answers leave the role alone", () => {
+  for (const text of ["Build a simple version", "Do not switch to idea", "Switch to idea later", ""]) assert.equal(answer(text), null);
+  assert.equal(answer("", { tool_response: "dismissed" }), null);
+  assert.equal(denied("src/app.js"), false);
+  fs.rmSync(path.join(root, "project", "status.md"));
+  assert.equal(answer("Switch to idea"), null);
+});
