@@ -1,0 +1,351 @@
+const assert = require("node:assert/strict");
+const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { beforeEach, test } = require("node:test");
+
+const hooks = path.join(__dirname, "..", "hooks");
+let root;
+let data;
+
+beforeEach(() => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "double-agent-"));
+  root = path.join(tmp, "app");
+  data = path.join(tmp, "data");
+  fs.mkdirSync(path.join(root, "project"), { recursive: true });
+  fs.writeFileSync(path.join(root, "project", "status.md"), "");
+});
+
+function run(script, input) {
+  return spawnSync("node", [path.join(hooks, script)], {
+    input: JSON.stringify({ session_id: "s1", cwd: root, ...input }),
+    env: { ...process.env, CLAUDE_PLUGIN_DATA: data, CLAUDE_PROJECT_DIR: root },
+    encoding: "utf8",
+  });
+}
+const setRole = (role, session_id = "s1") =>
+  assert.equal(run("set-role.js", { session_id, command_name: `double-agent:${role}` }).status, 0);
+function denied(file, extra = {}) {
+  const r = run("guard-area.js", { tool_input: { file_path: file }, ...extra });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout !== "" && JSON.parse(r.stdout).hookSpecificOutput.permissionDecision === "deny";
+}
+
+test("a new session is a build session", () => {
+  assert.equal(denied("src/app.js"), false);
+  assert.equal(denied("project/status.md"), false);
+  assert.equal(denied("project/decisions/001-x.md"), true);
+  assert.equal(denied("project/briefs/x.md"), true);
+});
+
+test("the idea role writes only under project/", () => {
+  setRole("idea");
+  assert.equal(denied("project/decisions/001-x.md"), false);
+  assert.equal(denied("project/status.md"), false);
+  assert.equal(denied("src/app.js"), true);
+  assert.equal(denied("docs/plans/x.md"), true);
+  assert.equal(denied("CLAUDE.md"), true);
+});
+
+test("the build command switches back", () => {
+  setRole("idea");
+  setRole("build");
+  assert.equal(denied("src/app.js"), false);
+});
+
+test("roles belong to one session", () => {
+  setRole("idea", "other");
+  assert.equal(denied("src/app.js"), false);
+});
+
+test("paths cannot slip past the guard", () => {
+  assert.equal(denied("src/../project/briefs/x.md"), true);
+  assert.equal(denied(path.join(root, "project/briefs/x.md")), true);
+  assert.equal(denied("Project/briefs/x.md"), true);
+  assert.equal(denied("briefs/x.md", { cwd: path.join(root, "project") }), true);
+  fs.symlinkSync(path.join(root, "project"), path.join(root, "link"));
+  assert.equal(denied("link/briefs/x.md"), true);
+  assert.equal(denied("projects/x.md"), false);
+});
+
+test("projects without the layout are left alone", () => {
+  fs.rmSync(path.join(root, "project", "status.md"));
+  assert.equal(denied("project/briefs/x.md"), false);
+});
+
+test("files outside the project are left to normal permissions", () => {
+  setRole("idea");
+  assert.equal(denied(path.join(root, "..", "note.md")), false);
+});
+
+test("a broken role file or unknown command fails instead of allowing", () => {
+  setRole("idea");
+  fs.writeFileSync(path.join(data, "roles", "s1"), "admin");
+  assert.notEqual(run("guard-area.js", { tool_input: { file_path: "src/a.js" } }).status, 0);
+  assert.notEqual(run("set-role.js", { command_name: "double-agent:setup" }).status, 0);
+});
+
+const say = (prompt) => {
+  const r = run("role-from-prompt.js", { prompt });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout;
+};
+
+test("a prefix at the start of the message switches the role", () => {
+  const out = JSON.parse(say("idea: should we add a filter to the search screen?"));
+  assert.match(out.hookSpecificOutput.additionalContext, /You are now the idea agent/);
+  assert.doesNotMatch(out.hookSpecificOutput.additionalContext, /disable-model-invocation/);
+  assert.equal(denied("src/app.js"), true);
+  say("it should work on phones too");
+  assert.equal(denied("src/app.js"), true);
+  say("Build: write the filter");
+  assert.equal(denied("src/app.js"), false);
+  say("idea: next one");
+  assert.equal(denied("src/app.js"), true);
+});
+
+test("talking about the roles does not switch them", () => {
+  for (const prompt of [
+    "idea agent cannot write, why?",
+    "try this: idea: x",
+    "first line\nidea: x",
+    '<pasted_content id="1">\nidea: x\n</pasted_content id="1">',
+    "constructor: x",
+    "http://localhost",
+  ]) {
+    assert.equal(say(prompt), "", prompt);
+  }
+  assert.equal(denied("src/app.js"), false);
+});
+
+test("a prefix does nothing in a project without the layout", () => {
+  fs.rmSync(path.join(root, "project", "status.md"));
+  assert.equal(say("idea: x"), "");
+});
+
+const start = (source = "startup") => {
+  const r = run("session-start.js", { source });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout === "" ? null : JSON.parse(r.stdout);
+};
+const status = (text) => fs.writeFileSync(path.join(root, "project", "status.md"), text);
+
+test("a new session hears its role and the open briefs", () => {
+  fs.mkdirSync(path.join(root, "project", "briefs"));
+  fs.writeFileSync(path.join(root, "project", "briefs", "a.md"), "");
+  status("## Open briefs\n- [ ] [Search filter](briefs/a.md)\n- [x] [Old](briefs/a.md)\n- [ ] [Gone](briefs/b.md)\n");
+  const out = start();
+  assert.match(out.systemMessage, /^double-agent: 2 open brief\(s\): Search filter, Gone\n/);
+  assert.match(out.systemMessage, /project\/status\.md links to a missing file: briefs\/b\.md/);
+  const context = out.hookSpecificOutput.additionalContext;
+  assert.match(context, /You are the build agent/);
+  assert.match(context, /- Search filter: project\/briefs\/a\.md\n/);
+  assert.doesNotMatch(context, /Old/);
+});
+
+test("without open briefs nothing is announced", () => {
+  const out = start();
+  assert.equal(out.systemMessage, undefined);
+  assert.doesNotMatch(out.hookSpecificOutput.additionalContext, /Open briefs:/);
+});
+
+test("after compaction the session keeps its role and stays quiet", () => {
+  status("- [ ] [Search filter](briefs/a.md)\n");
+  setRole("idea");
+  const out = start("compact");
+  assert.equal(out.systemMessage, undefined);
+  assert.match(out.hookSpecificOutput.additionalContext, /You are now the idea agent/);
+});
+
+test("a project without the layout hears nothing", () => {
+  fs.rmSync(path.join(root, "project", "status.md"));
+  assert.equal(start(), null);
+});
+
+const git = (...args) => {
+  const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: root, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+};
+const commit = (file, message) => {
+  fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+  fs.appendFileSync(path.join(root, file), "x\n");
+  git("add", "-A");
+  git("commit", "-qm", message);
+};
+
+test("status.md is stale only when other work was committed after it", () => {
+  git("init", "-q");
+  assert.equal(start().systemMessage, undefined, "no commits yet");
+  commit("project/status.md", "chore: start");
+  commit("project/briefs/a.md", "docs: brief");
+  assert.equal(start().systemMessage, undefined);
+  commit("src/a.js", "feat: one");
+  commit("src/a.js", "feat: two");
+  const out = start();
+  assert.equal(out.systemMessage, "double-agent: project/status.md is 2 commit(s) behind");
+  assert.match(out.hookSpecificOutput.additionalContext, /Latest commits:\n\w+ feat: two\n/);
+  commit("project/status.md", "docs: status");
+  assert.equal(start().systemMessage, undefined);
+});
+
+test("merging a branch counts its work, not the merge", () => {
+  git("init", "-q", "-b", "main");
+  commit("project/status.md", "chore: start");
+  git("switch", "-qc", "feat/x");
+  commit("src/a.js", "feat: one");
+  git("switch", "-q", "main");
+  git("merge", "-q", "--no-ff", "-m", "Merge feat/x", "feat/x");
+  assert.equal(start().systemMessage, "double-agent: project/status.md is 1 commit(s) behind");
+});
+
+test("a project folder outside git is not called stale", () => {
+  git("init", "-q");
+  fs.writeFileSync(path.join(root, ".gitignore"), "project/\n");
+  commit("src/a.js", "feat: one");
+  assert.equal(start().systemMessage, undefined);
+});
+
+test("a long status.md and broken links are reported", () => {
+  status("line\n".repeat(31));
+  fs.mkdirSync(path.join(root, "docs", "plans"), { recursive: true });
+  fs.writeFileSync(
+    path.join(root, "docs", "plans", "p.md"),
+    "[ok](../../project/status.md) [web](https://example.com/a.md) [bad](../../project/briefs/none.md)",
+  );
+  const message = start().systemMessage;
+  assert.match(message, /has 31 lines, the limit is 30/);
+  assert.match(message, /docs\/plans\/p\.md links to a missing file/);
+  assert.equal(message.split("\n").length, 2);
+});
+
+function shellDenied(command, extra = {}) {
+  const r = run("guard-area.js", { tool_name: "Bash", tool_input: { command }, ...extra });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout !== "";
+}
+
+test("the build role cannot write briefs and decisions from the shell", () => {
+  fs.mkdirSync(path.join(root, "project", "briefs"));
+  fs.writeFileSync(path.join(root, "project", "briefs", "a.md"), "x");
+  for (const command of [
+    "echo 1 > project/decisions/001.md",
+    "echo 1 >> project/briefs/a.md",
+    "cat > project/briefs/b.md <<'EOF'\nit's text\nEOF",
+    "echo 1 | tee -a project/briefs/a.md",
+    "sed -i '' 's/x/y/' project/briefs/a.md",
+    "sed -i 's/x/y/' project/briefs/*.md",
+    "perl -pi -e 's/x/y/' project/briefs/a.md",
+    "cp README.md project/briefs/",
+    "cp -t project/briefs README.md",
+    "mv project/briefs/a.md docs/",
+    "rm -rf project",
+    "rm -rf .",
+    "git mv project/briefs/a.md project/briefs/c.md",
+    "git rm project/briefs/a.md",
+    "git checkout -- project/briefs/a.md",
+    "git restore project/briefs/a.md",
+    "dd if=/dev/zero of=project/briefs/a.md",
+    "cd project && echo 1 > briefs/b.md",
+    "npm test && touch project/briefs/b.md",
+    'F=project/briefs/b.md; echo 1 > "$F"',
+    'echo 1 > "$CLAUDE_PROJECT_DIR/project/briefs/b.md"',
+    'echo 1 > "$PWD/project/briefs/b.md"',
+    'echo 1 > "project/briefs/$NAME.md"',
+    `bash -c "echo 1 > project/briefs/b.md"`,
+    "echo $(touch project/briefs/b.md)",
+  ]) {
+    assert.equal(shellDenied(command), true, command);
+  }
+});
+
+test("the build role keeps its normal commands", () => {
+  fs.mkdirSync(path.join(root, "project", "briefs"));
+  for (const command of [
+    "npm test 2>&1 | tail -20",
+    "cat project/briefs/a.md",
+    "grep -rn 'x > y' project/ > /dev/null",
+    "cp project/briefs/a.md /tmp/a.md",
+    "cp project/briefs/a.md docs/copy.md",
+    "echo 1 > src/a.js",
+    "echo 1 > project/status.md",
+    "sed -n 1,5p project/briefs/a.md",
+    "git add project/briefs/a.md",
+    "git checkout feat/x",
+    "git restore --staged project/briefs/a.md",
+    "git commit -m 'docs: explain > project/briefs/a.md'",
+    "echo 1 > $UNKNOWN",
+    "mkdir -p docs/plans",
+  ]) {
+    assert.equal(shellDenied(command), false, command);
+  }
+});
+
+test("the idea role writes only under project/ from the shell too", () => {
+  setRole("idea");
+  fs.mkdirSync(path.join(root, "src"));
+  fs.writeFileSync(path.join(root, "src", "a.js"), "");
+  for (const command of ["echo 1 > src/a.js", "sed -i '' 's/a/b/' src/a.js", "rm src/a.js", "mv src/a.js project/", "git mv src/a.js src/b.js"]) {
+    assert.equal(shellDenied(command), true, command);
+  }
+  for (const command of [
+    "mkdir -p project/decisions",
+    "echo 1 > project/decisions/001.md",
+    "sed -i '' 's/a/b/' project/status.md",
+    "cat src/a.js 2>/dev/null",
+    "git log --oneline -5",
+    "cd project && echo 1 > briefs.md",
+  ]) {
+    assert.equal(shellDenied(command), false, command);
+  }
+});
+
+test("an unreadable command is blocked with a reason", () => {
+  assert.equal(shellDenied("echo 'open"), true);
+});
+
+test("role files older than 90 days are dropped", () => {
+  setRole("idea", "old");
+  setRole("idea", "recent");
+  const past = new Date(Date.now() - 91 * 24 * 60 * 60 * 1000);
+  fs.utimesSync(path.join(data, "roles", "old"), past, past);
+  start();
+  assert.deepEqual(fs.readdirSync(path.join(data, "roles")), ["recent"]);
+});
+
+test("session start announces open questions next to open briefs", () => {
+  fs.mkdirSync(path.join(root, "project", "briefs"));
+  fs.mkdirSync(path.join(root, "docs", "questions"), { recursive: true });
+  fs.writeFileSync(path.join(root, "project", "briefs", "a.md"), "");
+  fs.writeFileSync(path.join(root, "docs", "questions", "q.md"), "");
+  fs.writeFileSync(
+    path.join(root, "project", "status.md"),
+    "## Open briefs\n- [ ] [Filter](briefs/a.md)\n\n## Open questions\n- [ ] [Trash limit](../docs/questions/q.md)\n- [x] [Answered](../docs/questions/q.md)\n",
+  );
+  const out = start();
+  assert.match(out.systemMessage, /1 open brief\(s\): Filter$/m);
+  assert.match(out.systemMessage, /1 open question\(s\): Trash limit$/m);
+  assert.match(out.hookSpecificOutput.additionalContext, /- Trash limit: docs\/questions\/q\.md/);
+  assert.match(out.hookSpecificOutput.additionalContext, /- Filter: project\/briefs\/a\.md/);
+  assert.match(start("compact").hookSpecificOutput.additionalContext, /Trash limit/);
+});
+
+test("after the button, the next message brings the new role's instructions once", () => {
+  const file = path.join(data, "roles", "s1");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, "idea new");
+  assert.equal(denied("src/app.js"), true);
+  const out = JSON.parse(say("add a filter"));
+  assert.match(out.hookSpecificOutput.additionalContext, /with the button above the prompt/);
+  assert.match(out.hookSpecificOutput.additionalContext, /You are now the idea agent/);
+  assert.equal(say("and sorting"), "");
+  assert.equal(denied("src/app.js"), true);
+});
+
+test("Claude cannot change the role by writing the role file", () => {
+  setRole("build");
+  const file = path.join(data, "roles", "s1");
+  assert.equal(denied(file), true);
+  assert.equal(shellDenied(`echo idea > "${file}"`), true);
+  assert.equal(shellDenied(`rm -rf "${path.dirname(file)}"`), true);
+});

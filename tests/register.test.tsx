@@ -1,0 +1,87 @@
+import { expect, test } from 'claude-code/testing'
+
+const STATUS = `# Status
+
+## Open briefs
+- [ ] [Search filter](briefs/a.md)
+- [x] [Old](briefs/b.md)
+
+## Open questions
+- [ ] [Trash limit](../docs/questions/q.md)
+- [ ] [Colours](../docs/questions/c.md)
+`
+const ROLE_FILE = '/data/roles/s1'
+
+const BAND = {
+  plugin: 'double-agent',
+  component: 'AbovePrompt',
+  surface: 'desktop',
+  props: {
+    hasSurvey: false,
+    isCollapsed: false,
+    isWorking: false,
+    maxRows: 10,
+    bodyColumns: 100,
+    scroll: { offset: 0, bodyRows: 10 },
+    view: {},
+  },
+} as const
+
+// Stands for the engine: a project folder and the plugin's data folder in memory.
+function engine(on: any, files: Record<string, string>) {
+  on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
+  on('session.id', () => ({ value: 's1' }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PROJECT_DIR: '/app', CLAUDE_PLUGIN_DATA: '/data' } }))
+  on('fs.read', (_: unknown, e: { path: string }) => {
+    const text = files[e.path]
+    if (text === undefined) throw new Error('ENOENT')
+    return { value: text }
+  })
+  on('fs.write', (_: unknown, e: { path: string; text: string }) => {
+    files[e.path] = e.text
+    return { value: undefined }
+  })
+}
+
+const START = { cwd: '/app', surface: 'desktop', isInteractive: true } as const
+
+test('the row shows the role and what is open', async ($, on) => {
+  engine(on, { '/app/project/status.md': STATUS })
+  await $.session.start(START)
+  const ui = await $.ui.mount(BAND)
+  expect((await ui.find({ type: 'Text', text: /build/ }))?.text).toBe('🔨 build')
+  const open = await ui.find({ type: 'Text', text: /open/ })
+  expect(open?.text.trim()).toBe('· open brief: Search filter · 2 open questions')
+  await ui.unmount()
+})
+
+test('the button switches the role and back', async ($, on) => {
+  const files: Record<string, string> = { '/app/project/status.md': STATUS }
+  engine(on, files)
+  await $.session.start(START)
+  const ui = await $.ui.mount(BAND)
+  await ui.press({ key: 'switch' })
+  expect(files[ROLE_FILE]).toBe('idea new')
+  expect((await ui.find({ type: 'Text', text: /idea/ }))?.text).toBe('💡 idea')
+  await ui.press({ key: 'switch' })
+  expect(files[ROLE_FILE]).toBe('build new')
+  await ui.unmount()
+})
+
+test('there is no button while Claude works', async ($, on) => {
+  engine(on, { '/app/project/status.md': STATUS, [ROLE_FILE]: 'idea' })
+  await $.session.start(START)
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, isWorking: true } })
+  expect((await ui.find({ type: 'Text', text: /idea/ }))?.text).toBe('💡 idea')
+  expect(await ui.find({ type: 'Button' })).toBe(undefined)
+  await ui.unmount()
+})
+
+test('a project without the layout gets no row', async ($, on) => {
+  engine(on, {})
+  await $.session.start(START)
+  const ui = await $.ui.mount(BAND)
+  expect(await ui.find({ type: 'Text', text: /build|idea/ })).toBe(undefined)
+  expect(await ui.find({ type: 'Button' })).toBe(undefined)
+  await ui.unmount()
+})

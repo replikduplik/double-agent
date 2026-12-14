@@ -1,0 +1,149 @@
+# double-agent
+
+One Claude, two roles, one folder. A Claude Code plugin that keeps deciding *what* to build apart from building it.
+
+- The **idea agent** talks a topic through with you and writes the outcome down as a brief.
+- The **build agent** picks up the brief in a fresh session and writes the code.
+
+Neither can write in the other's area, so a product decision is never made silently in the middle of coding.
+
+> **Status: early draft.** The workflow works in the terminal. In the desktop app only the setup and idea steps have been tried so far.
+
+## How it works
+
+```mermaid
+flowchart TB
+    subgraph idea["💡 Idea agent"]
+        explore["<b>Explore</b><br/>one question at a time,<br/>no files written"]
+        wrap["<b>Wrap up</b><br/>decided, out of scope,<br/>still open"]
+        brief["<b>Write the brief</b><br/>and check it<br/>with fresh eyes"]
+    end
+
+    subgraph build["🔨 Build agent"]
+        start["<b>New session</b><br/>announces open<br/>briefs and questions"]
+        code["<b>Build</b><br/>code, tests, checks"]
+        question["<b>Ask</b><br/>docs/questions/"]
+        accept{"You try it"}
+        done["<b>Commit</b><br/>code, brief and<br/>status.md together"]
+    end
+
+    explore -->|topic is clear| wrap
+    wrap -->|you approve| brief
+    wrap -->|not yet| explore
+    brief -->|listed in status.md| start
+    start -->|you say go| code
+    code -->|needs a product decision| question
+    question -->|you take it back to idea:| explore
+    code --> accept
+    accept -->|needs changes| code
+    accept -->|accepted| done
+```
+
+What is written at each step, and in which format, is in [docs/workflow.md](docs/workflow.md).
+
+Small tasks skip all of this. For a typo or a one-file fix, just ask for it in a new session.
+
+### An example
+
+```text
+you     idea: deleted to-dos should be recoverable
+claude  Should a deleted to-do ever disappear for good? …
+you     no, never. wrap up
+claude  Decided: … Out of scope: … Shall I write the brief?
+you     yes
+```
+
+That leaves `project/decisions/001-soft-delete.md` and `project/briefs/2026-12-14-restorable-delete.md`. Then, in a new session:
+
+```text
+        double-agent: 1 open brief(s): Restorable delete
+you     do the open brief
+claude  Done, 12 tests pass. Not committed yet.
+you     tried it, works. commit
+```
+
+## Who writes where
+
+```mermaid
+flowchart LR
+    ideaAgent(["💡 Idea agent"])
+    buildAgent(["🔨 Build agent"])
+
+    subgraph project["project/"]
+        knowledge["briefs/<br/>decisions/<br/>wiki/"]
+        status["status.md"]
+    end
+
+    subgraph rest["everything else"]
+        docs["docs/<br/>plans, reports, questions"]
+        src["code and settings"]
+    end
+
+    ideaAgent -->|writes| knowledge
+    ideaAgent -->|writes| status
+    buildAgent -->|writes| status
+    buildAgent -->|writes| docs
+    buildAgent -->|writes| src
+```
+
+Both agents can read everything. `status.md` is the only file they share: a page of 30 lines at most that says where the project stands and which briefs and questions are open.
+
+Every new session starts as the build agent. To switch, start a message with a prefix; the role then lasts for the whole session.
+
+| Type | To become |
+|---|---|
+| `idea: …` | the idea agent |
+| `build: …` | the build agent |
+
+`/double-agent:idea` and `/double-agent:build` do the same, and so does the button in the row above the prompt:
+
+```text
+🔨 build · open brief: Restorable delete  [ Switch to idea ]
+```
+
+The row always shows the current role and what is open. The button is hidden while Claude works, so a role never changes in the middle of a task.
+
+## Finding out why
+
+Each file links to the older one it rests on, so any line of code can be traced back to its reason.
+
+```mermaid
+flowchart LR
+    line["line of code"] -->|git blame| commit["commit<br/><i>Brief: 2026-12-14-…</i>"]
+    commit -->|names| brief["brief<br/><i>what and why</i>"]
+    brief -->|based on| decision["decision<br/><i>the lasting rule</i>"]
+```
+
+## What happens at session start
+
+The agent gets its role, the open briefs and questions, and the last five commits. The open ones are also shown to you. You get a warning when:
+
+- `status.md` has fallen behind the commits,
+- `status.md` is longer than 30 lines,
+- a link points to a file that does not exist.
+
+## Try it
+
+Needs Node and Claude Code 2.1.295 or later. Start Claude Code in your project with the plugin loaded for that session only:
+
+```bash
+claude --plugin-dir /path/to/double-agent
+```
+
+Then type:
+
+```text
+/double-agent:setup
+```
+
+It looks at your project, shows you what it would write and waits for your yes. It creates `project/status.md`, adds a section to `CLAUDE.md` and, if you want to keep `project/` out of git, a line to `.gitignore`. After that you can start with `idea:` right away. In a project without `project/status.md` the plugin does nothing.
+
+To turn it off, start Claude Code without that option.
+
+## Good to know
+
+**Using Superpowers too?** Use double-agent for brainstorming and plans, and [Superpowers](https://github.com/obra/superpowers) for debugging and testing. Its brainstorming skill writes its own design file under `docs/`, where the idea agent cannot write. The two have not been tried together yet.
+
+The guard is a guard rail, not a security boundary. It blocks file edits and the common ways of writing from the terminal, but it cannot see what a script writes by itself. The full list is in [docs/design.md](docs/design.md#limits-of-the-guard), along with the reasoning behind the design and what has been tried.
+
+Run the tests with `node --test tests/*.test.js` and `claude plugin test .`.
