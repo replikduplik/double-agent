@@ -1,6 +1,6 @@
 # double-agent · design
 
-Status: draft, 14 December 2026. The roles, the workflow and the session start checks are written and were tried in the terminal. The setup and idea steps were also tried in the desktop app by a real user. Missing: the build step there.
+Status: draft, 14 December 2026. The roles, the workflow and the session start checks are written and were tried in the terminal. A real user also went through the whole round in the desktop app, in one project. Missing there: an open question that waits for an answer.
 
 ## What it does
 A Claude Code plugin for running a project with two roles. The **idea agent** turns a conversation about what to build into decisions and a brief. The **build agent** carries out the brief. Both work in the same folder, but neither can write in the other's area.
@@ -155,7 +155,7 @@ In the terminal with Claude Code 2.1.346, in temporary sample projects, with Hai
 After seeing the block message, the model also declined to do the same thing through the terminal or a subagent. That is the model's behaviour, not a guarantee.
 
 ### Next
-1. **Desktop app:** The build step: announcement, plan, questions, commit.
+1. **Desktop app:** An open question, from `docs/questions/` to the answer.
 2. **Real use:** A new project, small but real, with the user in the conversation.
 
 Success looks like this: a new session can start working after reading nothing but `CLAUDE.md`, `status.md` and one brief.

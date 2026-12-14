@@ -7,7 +7,26 @@ One Claude, two roles, one folder. A Claude Code plugin that keeps deciding *wha
 
 Neither can write in the other's area, so a product decision is never made silently in the middle of coding.
 
-> **Status: early draft.** The workflow works in the terminal. In the desktop app only the setup and idea steps have been tried so far.
+> **Status: early draft.** The whole round, from an idea to a closed brief, has been tried in the terminal and in one real project in the desktop app.
+
+## See it in action
+
+```text
+you     idea: deleted to-dos should be recoverable
+claude  Should a deleted to-do ever disappear for good? …
+you     no, never. wrap up
+claude  Decided: … Out of scope: … Shall I write the brief?
+you     yes
+```
+
+That leaves `project/decisions/001-soft-delete.md` and `project/briefs/2026-12-14-restorable-delete.md`. Then, in a new session:
+
+```text
+        double-agent: 1 open brief(s): Restorable delete
+you     do the open brief
+claude  Done, 12 tests pass. Not committed yet.
+you     tried it, works. commit
+```
 
 ## How it works
 
@@ -42,25 +61,6 @@ flowchart TB
 What is written at each step, and in which format, is in [docs/workflow.md](docs/workflow.md).
 
 Small tasks skip all of this. For a typo or a one-file fix, just ask for it in a new session.
-
-### An example
-
-```text
-you     idea: deleted to-dos should be recoverable
-claude  Should a deleted to-do ever disappear for good? …
-you     no, never. wrap up
-claude  Decided: … Out of scope: … Shall I write the brief?
-you     yes
-```
-
-That leaves `project/decisions/001-soft-delete.md` and `project/briefs/2026-12-14-restorable-delete.md`. Then, in a new session:
-
-```text
-        double-agent: 1 open brief(s): Restorable delete
-you     do the open brief
-claude  Done, 12 tests pass. Not committed yet.
-you     tried it, works. commit
-```
 
 ## Who writes where
 
