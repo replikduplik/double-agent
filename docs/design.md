@@ -158,7 +158,7 @@ The rules go into the project's `CLAUDE.md`, because Claude Code does not read a
 
 ## Not in the first version
 - Running two agents at the same time, or agents starting each other.
-- Tools other than Claude Code.
+- Tools other than Claude Code. Replaced by [001](../project/decisions/001-claude-and-codex.md): Codex is now planned as well.
 - Rules for testing, committing and pushing. These differ between people and teams.
 
 ## Trials
