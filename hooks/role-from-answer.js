@@ -3,13 +3,13 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { readRole, writeRole } = require("./role-store.js");
-const { roleText } = require("./role-text.js");
+const { roleText } = require("../core/role-text.js");
+const { roleFromAnswer } = require("../core/role-switch.js");
 
 const input = JSON.parse(fs.readFileSync(0, "utf8"));
 const usesLayout = fs.existsSync(path.join(process.env.CLAUDE_PROJECT_DIR, "project", "status.md"));
 const answers = Object.values(input.tool_response?.answers ?? {});
-// Claude may add a mark such as "(Recommended)" to the option.
-const role = answers.map((answer) => /^switch to (idea|build)(\s*\([^)]*\))?$/i.exec(String(answer).trim())?.[1].toLowerCase()).find(Boolean);
+const role = answers.map(roleFromAnswer).find(Boolean);
 
 if (usesLayout && role && role !== readRole(input.session_id)) {
   writeRole(input.session_id, role);

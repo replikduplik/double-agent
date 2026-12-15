@@ -4,7 +4,7 @@ const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { sessionFile } = require("./role-store.js");
-const { ParseError, splitCommand, tokenize } = require("./shell.js");
+const { ParseError, splitCommand, tokenize } = require("../core/shell.js");
 
 const input = JSON.parse(fs.readFileSync(0, "utf8"));
 const root = process.env.CLAUDE_PROJECT_DIR;

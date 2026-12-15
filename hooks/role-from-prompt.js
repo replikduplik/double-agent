@@ -3,14 +3,11 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { readRecord, writeRole } = require("./role-store.js");
-const { roleText } = require("./role-text.js");
-
-// Only the very start of the message counts, so a question about the roles never switches them.
-const PREFIXES = { idea: "idea", build: "build" };
+const { roleText } = require("../core/role-text.js");
+const { roleFromPrefix } = require("../core/role-switch.js");
 
 const input = JSON.parse(fs.readFileSync(0, "utf8"));
-const word = /^\s*(\p{L}+):/u.exec(input.prompt)?.[1].toLowerCase();
-const prefixRole = Object.hasOwn(PREFIXES, word) ? PREFIXES[word] : undefined;
+const { role: prefixRole, word } = roleFromPrefix(input.prompt) ?? {};
 const usesLayout = fs.existsSync(path.join(process.env.CLAUDE_PROJECT_DIR, "project", "status.md"));
 
 if (usesLayout) {
