@@ -13,6 +13,8 @@ This repository uses the file layout of double-agent, but the plugin is not load
 
 ## Technical foundation
 - Hooks are plain Node scripts without dependencies, so the plugin runs right after it is installed.
+- The rules live once, in `core/`. `hooks/` (Claude Code) and `codex/` (Codex) only read their tool's input and print its output. Change a rule in `core/`, never in one tool's folder.
+- Codex lets a tool run when its hook fails, so every Codex guard error must block with exit code 2.
 - `hooks/register.tsx` only shows and asks. The scripts enforce the roles, so everything works where the mod is not drawn.
 - A role's instructions live only in its `SKILL.md`; the hooks read them from there.
 - Roles are stored outside the project, in `CLAUDE_PLUGIN_DATA`. Claude can never change its own role, only offer the switch.

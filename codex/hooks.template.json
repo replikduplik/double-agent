@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "node \"$(git rev-parse --show-toplevel)/{{plugin}}/codex/session-start.js\"", "timeout": 30 }] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "node \"$(git rev-parse --show-toplevel)/{{plugin}}/codex/prompt.js\"", "timeout": 30 }] }
+    ],
+    "PreToolUse": [
+      { "hooks": [{ "type": "command", "command": "node \"$(git rev-parse --show-toplevel)/{{plugin}}/codex/guard.js\"", "timeout": 30 }] }
+    ]
+  }
+}
