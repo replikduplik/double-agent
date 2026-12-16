@@ -9,4 +9,5 @@ The first release.
 - **Session start.** A new session hears its role, the open briefs and questions, the last commits and uncommitted files, and gets a warning when `project/status.md` has fallen behind.
 - **Wiki.** `project/wiki/` says how the product works today. A commit for a brief that changes code but no wiki page is stopped once.
 - **Setup.** `/double-agent:setup` writes `project/status.md` and a section in `CLAUDE.md`, and can bring an existing roadmap, decision log or handoff notes into the layout.
+- **Installed per project.** Claude Code gets the plugin with `--scope project`, so its hooks run only where the layout is used.
 - **Codex.** Everything above runs in Codex too, apart from the buttons and **Save progress**. `pnpm dlx github:replikduplik/double-agent` asks which tools you use, copies the rules into `.codex/double-agent/`, writes `.codex/hooks.json` and opens Codex so you can trust the hooks.

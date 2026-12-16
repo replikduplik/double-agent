@@ -7,17 +7,19 @@ One agent, two roles, one folder. A plugin for Claude Code and Codex that keeps 
 
 Neither can write in the other's area, so a product decision is never made silently in the middle of coding.
 
+**[See how it works](https://replikduplik.github.io/double-agent/)**: one task, step by step, from a question in Claude Code to a commit in Codex.
+
 > **Status: early draft.** The whole round, from an idea to a closed brief, has been tried in the terminal and in one real project in the desktop app.
 
 ## Install
 
-**Claude Code** (2.1.295 or later): in Claude Code, type
+**Claude Code** (2.1.295 or later): in a terminal, in your project, run
 
-```text
-/plugin install double-agent --marketplace replikduplik/double-agent
+```bash
+claude plugin install double-agent --marketplace replikduplik/double-agent --scope project
 ```
 
-then `/double-agent:setup` in your project.
+then start Claude Code there and type `/double-agent:setup`. Install it in each project rather than for your whole account: a global install runs its hooks in every project you open.
 
 **Codex**: in a terminal, in your project (needs Node, pnpm and git), run
 
@@ -157,13 +159,15 @@ The agent gets its role, the open briefs and questions, the last five commits an
 
 ## Try it
 
-Needs Node and Claude Code 2.1.295 or later. Install the plugin once:
+Needs Node and Claude Code 2.1.295 or later. In a terminal, in your project, install the plugin for this project only:
 
-```text
-/plugin install double-agent --marketplace replikduplik/double-agent
+```bash
+claude plugin install double-agent --marketplace replikduplik/double-agent --scope project
 ```
 
-Then, in your project, type:
+This writes it into the project's `.claude/settings.json`; commit that file and everyone who clones the project is offered the plugin. To keep it to yourself, use `--scope local` instead, which writes the uncommitted `.claude/settings.local.json`. Avoid the default scope, `user`: it would run the hooks in every project you open, and a folder above yours that holds `project/status.md` would switch the roles on in all projects below it.
+
+Then start Claude Code in the project and type:
 
 ```text
 /double-agent:setup
