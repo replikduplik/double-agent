@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>How double-agent was tested</title>
-<meta name="description" content="What was tried before double-agent was shared: automatic checks on every change, and trials in real Claude Code and Codex sessions, including what failed and what is still open.">
+<meta name="description" content="Automated checks and real sessions with Claude Code and Codex. See what failed, what changed and which limitations remain.">
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="icon.png" type="image/png">
 <meta property="og:type" content="website">
@@ -14,14 +14,17 @@
 <meta property="og:image:alt" content="A man and a woman in spy coats stand back to back, one on yellow, one on cobalt.">
 <meta name="twitter:card" content="summary_large_image">
 </head><body>
-<div class="in topnav"><b>double-agent</b><nav aria-label="Pages"><a href="index.html">Home</a><a href="tests.html" aria-current="page">Tests</a></nav></div>
+<div class="in topnav">
+<a class="brand" href="index.html"><img src="icon.png" width="32" height="32" alt="">double-agent</a>
+<nav aria-label="Pages"><a href="index.html#map">How it works</a><a href="tests.html" aria-current="page">Tests</a><a href="https://github.com/replikduplik/double-agent">GitHub ↗</a><a class="install" href="index.html#install">Install</a></nav></div>
 
 <header class="in top"><h1>How it was tested</h1>
-<p>Before sharing it, every part was tried: by automatic checks, and by real agents in real sessions, in sample projects and in one real project. Here is what held, and what broke and was fixed.</p></header>
+<p>Automated checks and real sessions put the core workflow to the test in sample projects and one real project. See what worked, what broke and how it was fixed.</p></header>
 
 <section class="band" style="padding-top:0"><div class="in">
+<p class="snapshot">Version 0.1.0 · <time datetime="2026-12-16">16 December 2026</time></p>
 <div class="nums">
-<div><b>62</b><span>automatic checks, run on every change</span></div>
+<div><b>62</b><span>automated Node.js tests</span></div>
 <div><b>30+</b><span>trials in real sessions</span></div>
 <div><b>3</b><span>Claude models: Haiku, Sonnet and Opus</span></div>
 <div><b>2</b><span>tools: Claude Code and Codex</span></div>
@@ -56,7 +59,7 @@
 </ul></div></section>
 
 <section class="band"><div class="in">
-<p class="lead">So far everything ran on macOS, and in Codex the guard was only tested by feeding it Codex’s input, never hit by a real agent.</p>
+<p class="lead">Real sessions ran on macOS. Automated tests also ran on Linux. In Codex, the write guard was tested with simulated input. A real Codex agent has yet to trigger it during a session.</p>
 <p class="lead">The guard is a guard rail, not a security boundary: it cannot see what a script writes by itself.</p>
 </div></section>
 

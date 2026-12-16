@@ -14,10 +14,13 @@
 <meta property="og:image:alt" content="A man and a woman in spy coats stand back to back, one on yellow, one on cobalt.">
 <meta name="twitter:card" content="summary_large_image">
 </head><body>
-<div class="in topnav"><b>double-agent</b><nav aria-label="Pages"><a href="index.html" aria-current="page">Home</a><a href="tests.html">Tests</a></nav></div>
-<header class="in top"><h1>double-agent: decide first, then build</h1>
-<p>A plugin for Claude Code and Codex that gives one agent two roles in one folder. The idea agent talks a topic through and writes a brief. The build agent turns the brief into code. Neither can write in the other’s area, and a brief written in one tool can be built in the other. <b>Click a step to see it in the example below.</b></p>
-<p class="personal">A personal project, built by one person for their own work. Ideas and bug reports are welcome; there is no support or schedule.</p></header>
+<div class="in topnav">
+<a class="brand" href="index.html"><img src="icon.png" width="32" height="32" alt="">double-agent</a>
+<nav aria-label="Pages"><a href="#map">How it works</a><a href="tests.html">Tests</a><a href="https://github.com/replikduplik/double-agent">GitHub ↗</a><a class="install" href="#install">Install</a></nav></div>
+<header class="in top intro">
+<div><h1>Decide first, then build.</h1><p>One agent. Two roles. Your decisions stay in the project.</p></div>
+<div><p>Decide what to build with your AI before it writes code. Start in Claude Code and finish in Codex, or stay in either tool. The next session can pick up the plan without your chat history.</p>
+<div class="actions"><a href="#map">Explore the workflow</a><a href="#install">Install</a></div></div></header>
 
 <section id="map" aria-label="One task, from question to commit">
 <div class="field i"><h2>Idea agent</h2><p>Decides what to build, with you</p><ol class="steps" id="s0"></ol></div>
@@ -26,18 +29,18 @@
 </section>
 
 <section id="stage"><div class="in stage">
-<div class="head"><div aria-live="polite"><h3 id="t"></h3><p id="n"></p></div><div class="nav"><button id="prev">Back</button><button id="next">Next step</button></div></div>
+<div class="head"><div aria-live="polite"><div id="progress"></div><h3 id="t"></h3><p id="n"></p></div><div class="nav"><button id="prev">Back</button><button id="next">Next step</button></div></div>
 <div class="win"><div class="bar" id="sess"></div><div class="chat" id="chat"></div><div class="role" id="role"></div><div class="type">Write a message…</div></div>
 <div class="win" id="fw"><div class="bar">Your project folder</div><ul class="files" id="files"></ul><div class="doc"><p id="dn"></p><pre id="doc"></pre></div></div>
 </div></section>
 
 <section id="who" class="band i"><div class="in two">
-<div><h2>Each role has its own area</h2><p class="lead">Both can read everything. A guard checks every edit, so a product decision is never made silently in the middle of coding.</p>
+<div><h2>Each role has its own area</h2><p class="lead">Both roles can read the whole project. Write permissions keep implementation work separate from product decisions. The build agent is instructed to ask you when a new decision comes up.</p>
 <div class="sw" role="group" aria-label="Show the role"><button id="wi" aria-pressed="true">Idea agent</button><button id="wb" aria-pressed="false">Build agent</button></div>
 <p class="lead">You do not have to keep the roles in mind. When the other one is needed, the agent asks, and your answer switches. The agent can only offer it. A message that starts with <code>idea:</code> or <code>build:</code> works at any time, in both tools; Claude Code also has a button above the prompt.</p></div>
 <div class="perm" id="perm" aria-live="polite"></div></div></section>
 
-<section class="band"><div class="in"><h2>Any line of code leads back to its reason</h2><p class="lead">Each file names the older one it rests on. Months later you can still ask why something works the way it does.</p>
+<section class="band"><div class="in"><h2>Trace a change back to the decision behind it</h2><p class="lead">For work based on a brief, follow the commit back to the original decision. Here’s why deleted tasks stay recoverable.</p>
 <div class="chain">
 <div class="link"><h3>Line of code</h3><p>Git shows which commit wrote it.</p><pre>{ ...t, deleted: true }</pre></div>
 <div class="link"><h3>Commit</h3><p>Its last line names the brief.</p><pre>Brief: 2026-12-14-restorable-delete</pre></div>
@@ -55,13 +58,17 @@
 <section class="band"><div class="in"><h2>Claude Code, Codex or both</h2><p class="lead">Each tool runs the whole round on its own. With both, they share <code>project/</code>, so you can talk an idea through in one and build it in the other.</p>
 <div class="tools">
 <div><h3>Claude Code</h3><ul><li>A plugin installed in the project, not for your whole account, so its hooks run only there. Commit <code>.claude/settings.json</code> and everyone who clones the project is offered it.</li><li>Buttons above the prompt: <b>Save progress</b> and <b>Switch to idea</b> or <b>build</b>.</li><li>Needs Claude Code 2.1.295 or later.</li></ul></div>
-<div><h3>Codex</h3><ul><li>An installer writes the rules into the project’s <code>.codex/</code>, so everyone who clones it gets them.</li><li>You trust the hooks once; then switch roles with <code>idea:</code> and <code>build:</code>.</li><li>Needs pnpm and git in the project.</li></ul></div>
+<div><h3>Codex</h3><ul><li>The installer puts the rules in <code>.codex/</code>. Commit them to share them with your team.</li><li>Switch roles with <code>idea:</code> and <code>build:</code>.</li><li>Needs pnpm and git in the project.</li></ul></div>
 </div></div></section>
 
-<section class="band start"><div class="in two"><div><h2>Try it in a project</h2><p class="lead">Setup looks at your project, shows what it would write and waits for your yes. Without <code>project/status.md</code> the plugin does nothing.</p>
-<p class="note">Early draft. Needs Node. The guard is a guard rail, not a security boundary: it cannot see what a script writes by itself.</p></div>
+<section id="install" class="band start"><div class="in two"><div><h2>Try it in a project</h2><p class="lead">Setup looks at your project, shows what it would write and waits for your yes. Role rules stay inactive until the plugin finds <code>project/status.md</code>.</p>
+<p class="note">Early draft. Requires Node.js. The write checks can miss changes made by scripts. Don’t rely on them as a security boundary.</p>
+<details><summary>Installation details</summary>
+<p><b>Claude Code</b> · For a personal installation in this project, replace <code>--scope project</code> with <code>--scope local</code>. To update, run <code>/plugin marketplace update double-agent</code>.</p>
+<p><b>Codex</b> · Commit the changes to <code>.codex/double-agent/</code>, <code>.codex/hooks.json</code> and <code>AGENTS.md</code>. Rerun the installer to update. Review the hooks again if <code>.codex/hooks.json</code> changes.</p>
+</details></div>
 <div><div class="sw" role="group" aria-label="Show the steps for"><button id="tc" aria-pressed="true">Claude Code</button><button id="tx" aria-pressed="false">Codex</button></div><div class="cmd" id="cmd" aria-live="polite"></div></div></div></section>
-<footer class="in"><a href="https://github.com/replikduplik/double-agent">github.com/replikduplik/double-agent</a> · MIT licence · A personal project</footer>
+<footer class="in"><a href="https://github.com/replikduplik/double-agent">github.com/replikduplik/double-agent</a> · MIT licence<p class="personal">A personal project. Ideas and bug reports are welcome. There’s no support or release schedule.</p></footer>
 
 <script>{
 const $=id=>document.getElementById(id),esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -78,16 +85,17 @@ because people delete by mistake.
 - Emptying a trash folder
 
 ## Done when
-- A removed to-do stays in the data
+- Deleted tasks stay in Trash until restored.
+- Restoring a task returns it to the active list.
 - The project's checks pass`;
 const open=`## Open briefs
 - [ ] [Restorable delete](briefs/…-restorable-delete.md)`;
 // m: messages, f: file marks (new, chg, read), d: [caption, document]
 const S=[
-{r:0,k:'Explore',w:'A picture, then questions',t:'Explore: just say what you want',n:'A new idea reaches the build agent first. It asks how to go on, and your answer brings in the idea agent, which opens with a picture instead of an interview.',
- m:[['you','Deleted to-dos should be recoverable'],['c','Good to have. Shall we talk it through first, or should I just build a simple version?'],['you','Switch to idea'],['c','I picture you clearing the list on a Friday. On Monday you miss one line, and it is still there. Is that close?']],f:{},d:['Nothing is written before you say yes.','']},
+{r:0,k:'Explore',w:'A picture, then a choice',t:'Explore: just say what you want',n:'The build agent offers a choice. Switch to idea: it opens with a picture instead of an interview, then recommends how long deleted tasks stay recoverable.',
+ m:[['you','Deleted to-dos should be recoverable'],['c','Good to have. Shall we talk it through first, or should I just build a simple version?'],['you','Switch to idea'],['c','I picture you clearing your list on Friday. On Monday, you realise you still need one of those tasks. You open Trash and restore it. Is that close?'],['you','Exactly.'],['c','I’d recommend keeping deleted tasks until you restore them, so nothing is lost unexpectedly. Would you prefer that or automatic deletion after 30 days?']],f:{},d:['Nothing is written before you say yes.','']},
 {r:0,k:'Wrap up',w:'What is in, what is out',t:'Wrap up: see the decision before it is written',n:'The summary keeps your decisions apart from Claude’s own proposals, and says what is left out.',
- m:[['you','Yes. Nothing should ever be gone for good. Wrap up.'],['c','You decided: nothing is deleted for good. I propose leaving out: emptying a trash folder. Shall I write the brief?']],f:{},d:['Still nothing written. Your yes is the gate.','']},
+ m:[['you','Keep them until I restore them. Wrap up.'],['c','You decided: nothing is deleted for good. I propose leaving out: emptying a trash folder. Shall I write the brief?']],f:{},d:['Still nothing written. Your yes is the gate.','']},
 {r:0,k:'Write',w:'Brief and decision',t:'Write: the outcome becomes files',n:'The brief describes this task. The decision holds a rule that later features follow too.',
  m:[['you','Yes.'],['c','Written: one decision and one brief. The brief is now listed as open.']],f:{dec:'new',brief:'new',status:'chg'},d:['The brief, shortened',brief]},
 {r:0,k:'Check',w:'A fresh pair of eyes',t:'Check: someone who missed the talk reads it',n:'A helper agent that has not seen your conversation asks what it would need to know before building.',
@@ -97,8 +105,8 @@ const S=[
 ## Done when
 + A deleted to-do does not show up in
 + the filter until it is restored.`]},
-{r:1,k:'Pick up',w:'The brief is waiting',t:'Pick up: a new session already knows what is open',n:'Here it is even another tool: Codex has not seen the conversation in Claude Code. It reads the status page, the brief and the decision, and that is enough.',
- m:[['you','Do the open brief.'],['c','I’ll read the brief and start.']],f:{status:'read',brief:'read',dec:'read'},d:['What the new session finds',open]},
+{r:1,k:'Pick up',w:'The brief is waiting',t:'Pick up: a new session already knows what is open',n:'Codex starts in build mode and reads the project files without the Claude Code chat. The build: prefix is optional here. Use idea: to switch back to planning.',
+ m:[['you','build: Implement the open brief.'],['c','I’ll read the brief and start.']],f:{status:'read',brief:'read',dec:'read'},d:['What the new session finds',open]},
 {r:1,k:'Build',w:'Code, tests, evidence',t:'Build: show results, not promises',n:'For a large task it first writes a plan and waits for your approval. Then it checks every “Done when” line.',
  m:[['c','Done, 12 tests pass. I went through every “Done when” line. Not committed yet.']],f:{src:'new',test:'new'},d:['src/todos.js',`export function removeTodo(todos, id) {
   return todos.map((t) =>
@@ -115,30 +123,49 @@ of dropping it, and restoreTodo undoes that.
 Brief: 2026-12-14-restorable-delete`]}];
 const T=[['d','project/'],['f','status.md','status',3],['d','project/decisions/'],['f','001-soft-delete.md','dec',3],['d','project/briefs/'],['f',B,'brief',3],['d','project/wiki/'],['f','deleting.md','wiki',3],['d','src/ and test/'],['f','todos.js','src',6],['f','todos.test.js','test',6]];
 const L={new:'new',chg:'changed',read:'read',com:'committed'};
-let at=2;
-for(const r of [0,1])$('s'+r).innerHTML=S.map((s,i)=>s.r===r?`<li><button id="step${i+1}" data-i="${i}"><b>${s.k}</b><small>${s.w}</small></button></li>`:'').join('');
-const show=i=>{at=i;const s=S[i],c=s.r?'b':'i';
+let at=0;
+const messages=(items,agent)=>items.map(([speaker,body])=>
+  `<div class="msg ${speaker}"><small>${speaker==='you'?'You':agent}</small>${esc(body)}</div>`
+).join('');
+for(const r of [0,1])$('s'+r).innerHTML=S.map((s,i)=>s.r===r?`<li><button id="step${i+1}" data-i="${i}"><b><span class="number">${String(i+1).padStart(2,"0")}</span> ${s.k}</b><small>${s.w}</small></button></li>`:'').join('');
+const show=i=>{at=i;const s=S[i];
  document.querySelectorAll('.steps button').forEach(b=>+b.dataset.i===i?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
  $('t').textContent=s.t;$('n').textContent=s.n;$('sess').textContent=s.r?'Session 2 · Codex, a fresh start':'Session 1 · Claude Code';
- $('chat').innerHTML=S.slice(s.r*4,i+1).flatMap((q,j)=>q.m.map(([w,x])=>[w,x,s.r*4+j<i])).map(([w,x,old])=>`<div class="msg ${w}${old?' old':''}"><small>${w==='you'?'You':s.r?'Codex':'Claude'}</small>${esc(x)}</div>`).join('');
- const listed=i>=2&&i<7;
- $('role').className='role '+c;$('role').innerHTML=`<span>${s.r?'🔨 <b>build</b>':'💡 <b>idea</b>'}${listed?' · open brief: Restorable delete':''}</span>${s.r?'<span>switch with <code>idea:</code></span>':'<span class="acts"><i>Save progress</i> <i>Switch to build</i></span>'}`;
+ $('progress').textContent=`Step ${i+1} of ${S.length} · ${s.r?'Build':'Idea'} agent`;
+ const agent=s.r?'Codex':'Claude';
+ const earlier=S.slice(s.r*4,i).flatMap(step=>step.m);
+ const history=earlier.length
+   ? `<details><summary>Earlier messages</summary><div class="history">${messages(earlier,agent)}</div></details>`
+   : '';
+ $('chat').innerHTML=history+messages(s.m,agent);
+ $('role').hidden=Boolean(s.r);
+ $('role').innerHTML=s.r?'':`<span>💡 <b>idea</b>${i>=2?' · open brief: Restorable delete':''}</span><span class="acts"><i>Save progress</i> <i>Switch to build</i></span>`;
  $('fw').style.setProperty('--mark',s.r?'var(--build)':'var(--idea)');$('fw').style.setProperty('--on',s.r?'#fff':'var(--night)');
  $('files').innerHTML=T.filter(x=>!(i<7&&/wiki|deleting/.test(x[1]))&&!(x[0]==='f'&&x[2]!=='status'&&x[2]!=='src'&&x[2]!=='test'&&i<2)).map(x=>{const k=x[2]&&s.f[x[2]];return `<li class="${x[0]}${k?' hit '+k:''}"><span>${x[1]}</span><span>${k?(k==='new'&&(x[2]==='src'||x[2]==='test')?'changed':L[k]):''}</span></li>`}).join('');
  $('dn').textContent=s.d[0];$('doc').textContent=s.d[1];$('doc').hidden=!s.d[1];
  $('prev').disabled=i===0;$('next').textContent=i===7?'Start again':'Next step'};
-document.querySelector('#map').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;show(+b.dataset.i);const g=$('stage');if(g.getBoundingClientRect().top>innerHeight*.35)g.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})});
-$('prev').onclick=()=>show(Math.max(0,at-1));$('next').onclick=()=>show((at+1)%8);
+const go=i=>{
+ show(i);
+ const stage=$('stage');
+ if(matchMedia('(max-width:860px)').matches || stage.getBoundingClientRect().top>innerHeight*.35)
+   stage.scrollIntoView({block:'start'});
+};
+$('map').addEventListener('click',e=>{
+ const button=e.target.closest('button');
+ if(button) go(Number(button.dataset.i));
+});
+$('prev').onclick=()=>go(Math.max(0,at-1));
+$('next').onclick=()=>go((at+1)%S.length);
 const P=[['project/status.md','Where the project stands today and what is open. One page, shared.',1,1],['project/briefs/','What to build and when it counts as done.',1,0],['project/decisions/','Rules that outlive one task, with their reasons.',1,0],['project/wiki/','How the product works today, one page per topic. Shared.',1,1],['docs/','Plans, reports and questions waiting for you.',0,1],['Code, tests, settings','Everything else in the folder.',0,1]];
 const who=r=>{$('who').className='band '+(r?'b':'i');$('wi').setAttribute('aria-pressed',!r);$('wb').setAttribute('aria-pressed',!!r);
  $('perm').innerHTML=P.map(p=>`<div class="${p[2+r]?'':'no'}"><code>${p[0]}</code><b>${p[2+r]?'writes':'reads only'}</b><span>${p[1]}</span></div>`).join('')};
 $('wi').onclick=()=>who(0);$('wb').onclick=()=>who(1);
 const CS=[[['Install the plugin for this project, in its terminal','claude plugin install double-agent --marketplace replikduplik/double-agent --scope project'],['Start Claude Code there and set up the project, once','/double-agent:setup'],['Say what you want','Deleted to-dos should be recoverable']],
- [['Run the installer in your project’s terminal, pick Codex and trust the hooks','pnpm dlx github:replikduplik/double-agent'],['Set up the project, once, in a Codex chat','Follow .codex/double-agent/skills/setup/SKILL.md'],['Say what you want','idea: deleted to-dos should be recoverable']]];
+ [['Run in your project’s terminal and choose Codex','pnpm dlx github:replikduplik/double-agent'],['In the terminal, review the hooks and select Trust all if you approve. Quit Codex, then send this in a Codex chat','Follow .codex/double-agent/skills/setup/SKILL.md'],['Say what you want','idea: deleted to-dos should be recoverable']]];
 let C=CS[0];
 const tool=t=>{C=CS[t];$('tc').setAttribute('aria-pressed',!t);$('tx').setAttribute('aria-pressed',!!t);
  $('cmd').innerHTML=C.map((c,i)=>`<div><h3>${c[0]}</h3><div class="row"><pre>${esc(c[1])}</pre><button class="copy" id="copy${i}" data-i="${i}">Copy</button></div></div>`).join('')};
 $('tc').onclick=()=>tool(0);$('tx').onclick=()=>tool(1);tool(0);
 $('cmd').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;try{await navigator.clipboard.writeText(C[b.dataset.i][1]);b.textContent='Copied'}catch{b.textContent='Select the text'}setTimeout(()=>b.textContent='Copy',1600)});
-show(2);who(0);
+show(at);who(0);
 }</script></body></html>
