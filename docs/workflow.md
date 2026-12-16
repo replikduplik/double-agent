@@ -1,6 +1,6 @@
 # Workflow in detail
 
-What happens at each step, which file is written, who writes it and what it looks like. The short version is in the [README](../README.md); the reasons are in [design.md](design.md).
+What happens at each step, which file is written, who writes it and what it looks like. The short version is in the [README](../README.md).
 
 One example runs through the whole page: making deleted to-dos recoverable.
 
