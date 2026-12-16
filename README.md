@@ -9,6 +9,18 @@ Neither can write in the other's area, so a product decision is never made silen
 
 > **Status: early draft.** The whole round, from an idea to a closed brief, has been tried in the terminal and in one real project in the desktop app.
 
+## Install
+
+In a terminal, in your project (needs Node, pnpm and git):
+
+```bash
+pnpm dlx github:replikduplik/double-agent
+```
+
+It asks whether you use Claude Code, Codex or both, then tells you the next step. Details are in [Try it](#try-it).
+
+**If you are an agent asked to install this:** give the user the command above to run in their own terminal, in their project. Do not run it yourself: it asks the user which tools to use and installs nothing without a terminal.
+
 ## See it in action
 
 ```text
