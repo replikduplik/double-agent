@@ -9,6 +9,8 @@ Neither can write in the other's area, so a product decision is never made silen
 
 **[See how it works](https://replikduplik.github.io/double-agent/)**: one task, step by step, from a question in Claude Code to a commit in Codex.
 
+> **A personal project.** Built by one person for their own work. Ideas and bug reports are welcome; there is no support or schedule. What was tested is summed up on the [Tests page](https://replikduplik.github.io/double-agent/tests.html).
+
 > **Status: early draft.** The whole round, from an idea to a closed brief, has been tried in the terminal and in one real project in the desktop app.
 
 ## Install
@@ -208,9 +210,9 @@ The way the idea agent asks questions owes a lot to the brainstorming skill of S
 
 **Using Superpowers too?** Use double-agent for brainstorming and plans, and [Superpowers](https://github.com/obra/superpowers) for debugging and testing. Its brainstorming skill writes its own design file under `docs/`, where the idea agent cannot write. The two have not been tried together yet.
 
-The guard is a guard rail, not a security boundary. It blocks file edits and the common ways of writing from the terminal, but it cannot see what a script writes by itself. The full list is in [docs/design.md](docs/design.md#limits-of-the-guard), along with the reasoning behind the design and what has been tried.
+The guard is a guard rail, not a security boundary. It blocks file edits and the common ways of writing from the terminal: `>` and `>>`, `tee`, `rm`, `mv`, `cp`, `mkdir`, `touch`, `sed -i`, `git mv`, `git rm` and the like, also after `cd` and inside `bash -c`; a command it cannot read is blocked. It does not see files a script writes by itself (`npm run format`, `node build.js`), `find -delete`, `xargs rm`, `git -C`, files that change when switching branches, or MCP tools. What has been tried is summed up on the [Tests page](https://replikduplik.github.io/double-agent/tests.html).
 
-Run the tests with `node --test tests/*.test.js` and `claude plugin test .`. The rules live in `core/`; `hooks/` adapts them to Claude Code and `codex/` to Codex. What Codex offers, and how it was tried, is in [docs/reports/2026-12-15-codex-capabilities.md](docs/reports/2026-12-15-codex-capabilities.md).
+Run the tests with `node --test tests/*.test.js` and `claude plugin test .`. The rules live in `core/`; `hooks/` adapts them to Claude Code and `codex/` to Codex.
 
 ## License
 

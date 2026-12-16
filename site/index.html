@@ -3,90 +3,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>How double-agent works</title>
 <meta name="description" content="double-agent gives Claude Code and Codex two roles in one folder: an idea agent that decides with you what to build, and a build agent that builds it. Step through one task from a question to a commit.">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#10131f,#eef1fb);--dim:light-dark(#535a70,#a5aec9);--line:light-dark(#d5d9e6,#2b3350);--soft:light-dark(#eef2ff,#141a2e);--paper:light-dark(#fff,#1b2238);--idea:#ffc933;--build:#1240e0;--night:#10131f;--good:light-dark(#1240e0,#9db4ff);--stop:light-dark(#c2261b,#ff8f85)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.08;margin:0;letter-spacing:-.02em;text-wrap:balance}
-h1{font-size:clamp(32px,5.2vw,52px);font-weight:700}h2{font-size:clamp(27px,3.6vw,38px);font-weight:700}h3{font-size:20px;font-weight:600}
-p{margin:0;max-width:66ch}code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13.5px}code{overflow-wrap:anywhere}
-pre{margin:0;overflow-x:auto;line-height:1.6}
-button{font:inherit;color:inherit;cursor:pointer}:focus-visible{outline:3px solid currentColor;outline-offset:3px}
-.in{width:min(1240px,100%);margin:auto;padding-inline:max(16px,4vw)}
-.band{padding-block:clamp(44px,6vw,80px)}
-.top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px 48px;align-items:end;padding-block:clamp(28px,4vw,52px)}
-.top p{font-size:17px;color:var(--dim)}
-
-/* the map: two colour fields and the brief that crosses between them */
-#map{display:grid;grid-template-columns:1fr 1fr;position:relative}
-.field{padding:clamp(22px,3vw,36px) max(16px,4vw)}
-.field.i{background:var(--idea);color:var(--night);padding-right:calc(86px + 2vw);padding-left:max(16px,4vw,calc((100vw - 1240px)/2 + 4vw))}
-.field.b{background:var(--build);color:#fff;padding-left:calc(86px + 2vw);padding-right:max(16px,4vw,calc((100vw - 1240px)/2 + 4vw))}
-.field h2{font-size:clamp(23px,2.8vw,32px)}.field>p{margin:6px 0 20px;font-weight:500}
-.steps{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-.steps button{width:100%;min-height:54px;text-align:left;border:2px solid currentColor;background:transparent;border-radius:10px;padding:8px 14px;display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:center}
-.steps b{font:600 17px "Space Grotesk",sans-serif}.steps small{font-size:14px;text-align:right}
-.i button[aria-current]{background:var(--night);color:var(--idea);border-color:var(--night)}
-.b button[aria-current]{background:#fff;color:var(--build);border-color:#fff}
-.i button:hover:not([aria-current]){background:#ffffff59}.b button:hover:not([aria-current]){background:#ffffff26}
-.sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-3deg);width:152px;background:#fff;color:var(--night);padding:16px 14px 14px;box-shadow:10px 12px 0 #10131f2e;clip-path:none;border-radius:2px}
-.sheet::after{content:"";position:absolute;right:0;top:0;border:11px solid;border-color:transparent transparent #cfd6ee #cfd6ee;background:linear-gradient(45deg,#cfd6ee 50%,transparent 50%)}
-.sheet b{display:block;font:700 18px "Space Grotesk",sans-serif;margin-bottom:8px}.sheet span{display:block;font-size:13px;line-height:1.35;padding:5px 0;border-top:1px solid #cfd6ee}
-.sheet em{display:block;font-style:normal;font-weight:600;font-size:13px;color:var(--build);margin-top:6px}
-
-/* the stage under the map */
-#stage{background:var(--soft)}
-.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;padding-block:32px 40px}
-.head{grid-column:1/-1;display:flex;gap:16px 24px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.head div:first-child{flex:1 1 380px}.head p{color:var(--dim);margin-top:6px}
-.nav{display:flex;gap:8px}.nav button,.copy{min-height:44px;padding:0 18px;border-radius:10px;border:2px solid var(--ink);background:transparent;font-weight:600}
-.nav button:last-child{background:var(--ink);color:var(--bg)}.nav button:disabled{opacity:.35;cursor:default}
-.win{background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
-.bar{padding:11px 16px;border-bottom:1px solid var(--line);font-size:14px;font-weight:600;color:var(--dim)}
-.chat{padding:18px 16px;display:grid;gap:12px;align-content:start;flex:1;min-height:236px}
-.msg{padding:10px 14px;border-radius:12px;max-width:88%;justify-self:start;background:var(--soft)}
-.msg.you{justify-self:end;background:var(--ink);color:var(--bg)}
-.msg.old{opacity:.62}.msg small{display:block;font-size:13px;opacity:.75}
-.role{margin:0 12px 8px;padding:9px 12px;border-radius:9px;font-size:14px;display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
-.role i{font-style:normal;border:1px solid currentColor;border-radius:7px;padding:3px 9px;font-size:13px}.acts{display:flex;gap:6px;flex-wrap:wrap}
-.role.i{background:var(--idea);color:var(--night)}.role.b{background:var(--build);color:#fff}
-.type{margin:0 12px 12px;border:1px solid var(--line);border-radius:10px;padding:11px 14px;color:var(--dim);font-size:14px}
-.files{list-style:none;margin:0;padding:10px 0;font:13.5px/1.5 "JetBrains Mono",monospace}
-.files li{padding:4px 16px;display:flex;justify-content:space-between;gap:10px;color:var(--dim)}.files li.d{color:var(--ink);font-weight:600}
-.files li.f{padding-left:36px}.files li.hit{color:var(--ink);font-weight:600}
-.files li.hit.new,.files li.hit.chg{background:var(--mark);color:var(--on)}.files span:first-child{overflow-wrap:anywhere}.files span:last-child{flex:none;font:600 13px Inter,sans-serif}
-.doc{border-top:1px solid var(--line);padding:14px 16px;flex:1}.doc p{font-size:14px;color:var(--dim);margin-bottom:8px}
-
-.two{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:32px 56px;align-items:start}
-.lead{color:var(--dim);margin-top:14px}
-#who{transition:background .25s,color .25s}#who.i{background:var(--idea);color:var(--night)}#who.b{background:var(--build);color:#fff}
-#who .lead{color:inherit}.sw{margin-top:22px;display:inline-flex;border:2px solid currentColor;border-radius:12px;overflow:hidden}
-.sw button{min-height:48px;padding:0 20px;border:0;background:transparent;font-weight:600}
-#who.i [aria-pressed=true]{background:var(--night);color:var(--idea)}#who.b [aria-pressed=true]{background:#fff;color:var(--build)}
-.perm{display:grid}.perm div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:13px 0;border-top:2px solid currentColor}.perm div:last-child{border-bottom:2px solid currentColor}
-.perm code{font-weight:600;font-size:15px}.perm b{font-family:"Space Grotesk",sans-serif;font-size:17px}.perm span{grid-column:1/-1;font-size:15px}.perm .no{opacity:.72}.perm .no b{font-weight:500}
-
-.chain{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:34px;margin-top:30px}
-.link{position:relative;background:var(--soft);padding:18px;border-radius:4px;display:flex;flex-direction:column;gap:8px}
-.link:nth-child(3){background:var(--idea);color:var(--night)}.link:nth-child(4){background:var(--idea);color:var(--night)}.link:nth-child(-n+2){background:var(--build);color:#fff}
-.link p{font-size:15px}.link pre{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:auto;padding-top:10px;border-top:1px solid currentColor}
-.link:not(:last-child)::after{content:"";position:absolute;right:-27px;top:50%;width:18px;height:18px;border:solid var(--ink);border-width:3px 3px 0 0;transform:translateY(-50%) rotate(45deg)}
-.ask{background:var(--soft)}.forks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 40px;margin-top:26px}
-.forks div{border-top:3px solid var(--ink);padding-top:14px}.forks p{margin-top:8px;color:var(--dim)}
-.start{background:var(--night);color:#fff}.cmd{display:grid;gap:18px}.cmd>div{display:grid;gap:8px}.cmd .row{display:flex;gap:10px;align-items:stretch}
-.cmd pre{flex:1;background:#232942;padding:13px 16px;border-radius:10px}.start .lead,.start .note{color:#c3cae2}.copy{border-color:#fff;color:#fff;flex:none}.note{font-size:15px;margin-top:22px}
-.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 40px;margin-top:26px}.tools div{border-top:3px solid var(--ink);padding-top:14px}.tools ul{margin:8px 0 0;padding-left:18px;color:var(--dim)}.tools li{margin:4px 0}
-.start .sw{margin:0 0 18px;border-color:#fff}.start .sw button{color:#fff}.start .sw [aria-pressed=true]{background:#fff;color:var(--night)}
-footer{padding-block:28px;color:var(--dim);font-size:14px}footer a{color:inherit}
-@media(max-width:860px){.top,.two,.stage{grid-template-columns:minmax(0,1fr)}.chain{grid-template-columns:1fr 1fr}.link:nth-child(2)::after{display:none}}
-@media(max-width:640px){#map{grid-template-columns:minmax(0,1fr)}.field.i{padding:24px 16px 84px}.field.b{padding:84px 16px 28px}.sheet{width:min(270px,80vw);padding:12px 16px}.sheet span{display:none}.sheet b{margin:0}.sheet em{margin-top:2px}
-.forks,.chain,.tools{grid-template-columns:minmax(0,1fr)}.link:not(:last-child)::after,.link:nth-child(2)::after{display:block;right:auto;left:50%;top:auto;bottom:-21px;transform:translateX(-50%) rotate(135deg)}.chain{gap:32px}.cmd .row{flex-direction:column}.cmd pre{white-space:pre-wrap}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
-</style></head><body>
+<link rel="stylesheet" href="style.css">
+</head><body>
+<div class="in topnav"><b>double-agent</b><nav aria-label="Pages"><a href="index.html" aria-current="page">Home</a><a href="tests.html">Tests</a></nav></div>
 <header class="in top"><h1>double-agent: decide first, then build</h1>
-<p>A plugin for Claude Code and Codex that gives one agent two roles in one folder. The idea agent talks a topic through and writes a brief. The build agent turns the brief into code. Neither can write in the other’s area, and a brief written in one tool can be built in the other. <b>Click a step to see it in the example below.</b></p></header>
+<p>A plugin for Claude Code and Codex that gives one agent two roles in one folder. The idea agent talks a topic through and writes a brief. The build agent turns the brief into code. Neither can write in the other’s area, and a brief written in one tool can be built in the other. <b>Click a step to see it in the example below.</b></p>
+<p class="personal">A personal project, built by one person for their own work. Ideas and bug reports are welcome; there is no support or schedule.</p></header>
 
 <section id="map" aria-label="One task, from question to commit">
 <div class="field i"><h2>Idea agent</h2><p>Decides what to build, with you</p><ol class="steps" id="s0"></ol></div>
@@ -130,7 +52,7 @@ footer{padding-block:28px;color:var(--dim);font-size:14px}footer a{color:inherit
 <section class="band start"><div class="in two"><div><h2>Try it in a project</h2><p class="lead">Setup looks at your project, shows what it would write and waits for your yes. Without <code>project/status.md</code> the plugin does nothing.</p>
 <p class="note">Early draft. Needs Node. The guard is a guard rail, not a security boundary: it cannot see what a script writes by itself.</p></div>
 <div><div class="sw" role="group" aria-label="Show the steps for"><button id="tc" aria-pressed="true">Claude Code</button><button id="tx" aria-pressed="false">Codex</button></div><div class="cmd" id="cmd" aria-live="polite"></div></div></div></section>
-<footer class="in"><a href="https://github.com/replikduplik/double-agent">github.com/replikduplik/double-agent</a> · MIT licence</footer>
+<footer class="in"><a href="https://github.com/replikduplik/double-agent">github.com/replikduplik/double-agent</a> · MIT licence · A personal project</footer>
 
 <script>{
 const $=id=>document.getElementById(id),esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));

@@ -1,3 +1,26 @@
+# System and editor files
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Node and packing
+node_modules/
+*.tgz
+*.log
+
+# Secrets and personal settings
+.env
+.env.*
+.claude/settings.local.json
+
 # Written by Claude Code while the plugin is being developed
 .claude-plugin/types/
+
+# Development notes: kept locally, not shared
+/project/
+/docs/*
+!/docs/workflow.md
+/CLAUDE.md
+/AGENTS.md
