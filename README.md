@@ -1,4 +1,4 @@
-# double-agent
+# <img src="site/icon.png" width="44" height="44" alt="" align="top"> double-agent
 
 One agent, two roles, one folder. A plugin for Claude Code and Codex that keeps deciding *what* to build apart from building it. Use either tool, or both on the same project.
 
