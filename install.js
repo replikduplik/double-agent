@@ -2,13 +2,17 @@
 // Installs double-agent into the project in the current folder, for Claude Code, Codex or both.
 // The user runs it in their own terminal: it asks which tools, so an agent cannot pick for them,
 // and it updates the Codex copy, which the guard does not let an agent change.
-// Usage: node /path/to/double-agent/install.js
+// Usage, in the project: pnpm dlx github:replikduplik/double-agent (or node /path/to/double-agent/install.js)
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const readline = require("node:readline/promises");
 
 const PLUGIN_DIR = __dirname;
+const DLX = "pnpm dlx github:replikduplik/double-agent";
+// Run through pnpm dlx or npx, this file sits in a package cache that is deleted later.
+const FROM_PACKAGE = PLUGIN_DIR.split(path.sep).includes("node_modules");
+const SELF = FROM_PACKAGE ? DLX : `node "${path.join(PLUGIN_DIR, "install.js")}"`;
 const COPY = ["core", "codex", "skills"];
 const TARGET = path.join(".codex", "double-agent");
 const AGENTS_LINE = "Read CLAUDE.md before anything else; it holds this project's instructions.";
@@ -103,8 +107,8 @@ function findCodex() {
 
 async function main() {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    console.error("Run this in your own terminal: it asks which tools to install.\n");
-    console.error(`  node "${path.join(PLUGIN_DIR, "install.js")}"`);
+    console.error("Run this in your own terminal, in your project: it asks which tools to install.\n");
+    console.error(`  ${SELF}`);
     process.exit(1);
   }
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -129,11 +133,22 @@ async function main() {
       if (hooksChanged) await trust(rl, root);
       else console.log("The hooks did not change, so Codex will not ask to trust them again.");
     }
+    // An update of a project that is set up needs no setup chat.
+    const setUp = fs.existsSync(path.join(root, "project", "status.md"));
     if (choice !== "2") {
-      console.log("\nClaude Code: start it in this folder with the plugin loaded:\n");
-      console.log(`  claude --plugin-dir "${PLUGIN_DIR}"`);
+      console.log(`\nClaude Code: start it in this folder with the plugin loaded${setUp ? "" : ", then write /double-agent:setup"}:\n`);
+      if (FROM_PACKAGE) console.log("  git clone https://github.com/replikduplik/double-agent <folder>\n  claude --plugin-dir <folder>");
+      else console.log(`  claude --plugin-dir "${PLUGIN_DIR}"`);
     }
-    console.log("\nThen go back to the chat; setup goes on with project/status.md and CLAUDE.md.");
+    if (setUp) {
+      console.log("\nThe project is already set up, so nothing else is needed.");
+      return;
+    }
+    if (choice !== "1") {
+      console.log("\nCodex: in this folder, write in a chat:\n");
+      console.log(`  Follow ${path.join(TARGET, "skills", "setup", "SKILL.md")}`);
+    }
+    console.log("\nIf setup is already waiting in a chat, just say it is done there. Setup goes on with project/status.md and CLAUDE.md.");
   } finally {
     rl.close();
   }

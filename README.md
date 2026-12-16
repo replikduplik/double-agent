@@ -157,26 +157,26 @@ To turn it off, start Claude Code without that option.
 
 ### In Codex
 
-Needs Node, and git in the project. In Codex, in your project, write:
-
-```text
-Follow /path/to/double-agent/skills/setup/SKILL.md
-```
-
-Setup asks you to run the installer in a terminal, or opens one beside the chat:
+Needs Node, pnpm, and git in the project. In a terminal, in your project, run:
 
 ```bash
-node /path/to/double-agent/install.js
+pnpm dlx github:replikduplik/double-agent
 ```
 
 You pick Claude Code, Codex or both. For Codex it copies the rules into `.codex/double-agent/`, writes `.codex/hooks.json` and adds a line to `AGENTS.md` that points Codex to `CLAUDE.md`. Commit these files, so everyone who clones the project gets them.
 
-Codex runs the hooks only after you trust them, so the installer then opens Codex in the project: pick **Trust all** and quit (the desktop app has no trust screen, but uses the CLI's choice). Then every new Codex session starts as the build agent.
+Codex runs the hooks only after you trust them, so the installer then opens Codex in the project: pick **Trust all** and quit (the desktop app has no trust screen, but uses the CLI's choice). Then, in a Codex chat in the project, write:
+
+```text
+Follow .codex/double-agent/skills/setup/SKILL.md
+```
+
+It looks at your project and writes `project/status.md` and the section in `CLAUDE.md`, as in Claude Code. After that every new Codex session starts as the build agent.
 
 What differs from Claude Code:
 - Switch roles by starting a message with `idea:` or `build:`. There is no row of buttons above the prompt and no **Save progress**.
 - Codex lets a tool run when its hook cannot start, for example without Node or outside a git repository. The guard itself blocks on every error it can catch.
-- To update, run the installer again yourself: the guard does not let an agent change its own files. Codex asks you to trust the hooks again only if `.codex/hooks.json` changed.
+- To update, run the `pnpm dlx` line again yourself: the guard does not let an agent change its own files. Codex asks you to trust the hooks again only if `.codex/hooks.json` changed.
 
 ## Good to know
 
