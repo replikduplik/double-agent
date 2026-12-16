@@ -199,3 +199,7 @@ The way the idea agent asks questions owes a lot to the brainstorming skill of S
 The guard is a guard rail, not a security boundary. It blocks file edits and the common ways of writing from the terminal, but it cannot see what a script writes by itself. The full list is in [docs/design.md](docs/design.md#limits-of-the-guard), along with the reasoning behind the design and what has been tried.
 
 Run the tests with `node --test tests/*.test.js` and `claude plugin test .`. The rules live in `core/`; `hooks/` adapts them to Claude Code and `codex/` to Codex. What Codex offers, and how it was tried, is in [docs/reports/2026-12-15-codex-capabilities.md](docs/reports/2026-12-15-codex-capabilities.md).
+
+## License
+
+MIT, see [LICENSE](LICENSE). Changes are listed in [CHANGELOG.md](CHANGELOG.md).

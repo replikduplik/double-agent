@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Run a project with two roles in one folder, in Claude Code or Codex: an idea agent that decides and a build agent that codes.",
+  "license": "MIT",
   "bin": {
     "double-agent": "install.js"
   },
