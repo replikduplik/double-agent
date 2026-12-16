@@ -1,7 +1,9 @@
-// PreToolUse for Codex: blocks writing outside the area that belongs to the session's role.
-// Codex lets a tool run when its hook fails, so every error here blocks instead (exit code 2).
+// PreToolUse for Codex: blocks writing outside the area that belongs to the session's role, and
+// gives the wiki reminder before a commit. Codex lets a tool run when its hook fails, so every
+// guard error here blocks instead (exit code 2); the reminder is only a nudge and never blocks.
 const path = require("node:path");
 const { findViolation, realPath, shellTargets } = require("../core/guard.js");
+const { wikiReminder } = require("../core/wiki-reminder.js");
 const { findRoot, readInput, store } = require("./common.js");
 const { patchTargets } = require("./patch-targets.js");
 
@@ -17,7 +19,7 @@ try {
   if (found) {
     const root = realPath(found);
     const roles = store(root);
-    const reason = check(input, root, roles);
+    const reason = check(input, root, roles) ?? reminder(input, root, roles);
     if (reason) {
       console.log(
         JSON.stringify({
@@ -47,6 +49,15 @@ function check(input, root, roles) {
     return null; // other tools write no project files
   }
   return ownFile(targets, root) ?? findViolation({ role: roles.readRole(input.session_id), targets, root, rolesDir: roles.rolesDir() });
+}
+
+function reminder(input, root, roles) {
+  if (!SHELL_TOOLS.has(input.tool_name)) return null;
+  try {
+    return wikiReminder({ command: input.tool_input.command, root, cwd: input.cwd, sessionId: input.session_id, sessionFile: roles.sessionFile });
+  } catch {
+    return null;
+  }
 }
 
 function ownFile(targets, root) {

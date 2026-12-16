@@ -133,3 +133,43 @@ test("a new Codex session hears its role and the open briefs as plain text", () 
   assert.match(r.stdout, /Open briefs:\n- Book rating: project\/briefs\/2026-12-14-book-rating.md/);
   assert.throws(() => JSON.parse(r.stdout));
 });
+
+test("a commit for a brief that forgets the wiki is stopped once", () => {
+  const git = (...args) => assert.equal(spawnSync("git", args, { cwd: root }).status, 0, args.join(" "));
+  git("init", "-q");
+  fs.mkdirSync(path.join(root, "src"));
+  fs.writeFileSync(path.join(root, "src", "app.js"), "x");
+  git("add", "src/app.js");
+  const commit = 'git commit -m "Restore deleted to-dos" -m "Brief: 2026-12-16-restorable-delete"';
+  assert.equal(decide("exec_command", commit), "deny");
+  assert.match(run("guard.js", { hook_event_name: "PreToolUse", tool_name: "exec_command", tool_input: { command: "git commit -m x -m 'Brief: 2026-12-16-other'" } }).stdout, /no page under project\/wiki/);
+  assert.equal(decide("exec_command", commit), "allow", "the second try goes through");
+
+  fs.mkdirSync(path.join(root, "project", "wiki"));
+  fs.writeFileSync(path.join(root, "project", "wiki", "delete.md"), "# Delete");
+  assert.equal(decide("exec_command", 'git add project/wiki && git commit -m "Brief: 2026-12-16-third"'), "allow");
+  assert.equal(decide("exec_command", 'git commit -m "no brief"'), "allow");
+});
+
+test("the wiki reminder never blocks when it fails", () => {
+  // Not a git repository and an unreadable reminders folder: the commit goes through.
+  fs.mkdirSync(path.join(home, "double-agent"), { recursive: true });
+  fs.writeFileSync(path.join(home, "double-agent", "reminders"), "not a folder");
+  const git = (...args) => spawnSync("git", args, { cwd: root });
+  git("init", "-q");
+  fs.writeFileSync(path.join(root, "app.js"), "x");
+  git("add", "app.js");
+  assert.equal(decide("exec_command", 'git commit -m "Brief: 2026-12-16-x"'), "allow");
+});
+
+test("a commit that names its files is seen without staging", () => {
+  const git = (...args) => assert.equal(spawnSync("git", args, { cwd: root }).status, 0, args.join(" "));
+  git("init", "-q");
+  fs.writeFileSync(path.join(root, "todo.js"), "a");
+  git("add", "todo.js");
+  git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "start");
+  fs.writeFileSync(path.join(root, "todo.js"), "b");
+  assert.equal(decide("exec_command", 'git commit --only -m "feat: remove" -m "Brief: 2026-12-16-remove-task" -- todo.js'), "deny");
+  assert.equal(decide("exec_command", 'git commit -m "x" -m "Brief: 2026-12-16-other" todo.js'), "deny");
+  assert.equal(decide("exec_command", 'git commit -m "x" -m "Brief: 2026-12-16-third" -- README.md'), "allow");
+});
