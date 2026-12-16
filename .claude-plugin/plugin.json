@@ -2,5 +2,12 @@
   "name": "double-agent",
   "version": "0.1.0",
   "description": "Run a project with two roles in one folder, in Claude Code or Codex: an idea agent that decides and a build agent that codes.",
+  "author": {
+    "name": "Çağdaş Şahin",
+    "url": "https://github.com/replikduplik"
+  },
+  "homepage": "https://github.com/replikduplik/double-agent",
+  "repository": "https://github.com/replikduplik/double-agent",
+  "license": "MIT",
   "types": "./types/index.d.ts"
 }

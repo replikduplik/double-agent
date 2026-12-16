@@ -136,8 +136,8 @@ async function main() {
     // An update of a project that is set up needs no setup chat.
     const setUp = fs.existsSync(path.join(root, "project", "status.md"));
     if (choice !== "2") {
-      console.log(`\nClaude Code: start it in this folder with the plugin loaded${setUp ? "" : ", then write /double-agent:setup"}:\n`);
-      if (FROM_PACKAGE) console.log("  git clone https://github.com/replikduplik/double-agent <folder>\n  claude --plugin-dir <folder>");
+      console.log(`\nClaude Code: start it in this folder with the plugin${setUp ? "" : ", then write /double-agent:setup"}:\n`);
+      if (FROM_PACKAGE) console.log("  /plugin install double-agent --marketplace replikduplik/double-agent  (once, typed in Claude Code)");
       else console.log(`  claude --plugin-dir "${PLUGIN_DIR}"`);
     }
     if (setUp) {

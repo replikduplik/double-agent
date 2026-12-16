@@ -4,6 +4,10 @@
   "private": true,
   "description": "Run a project with two roles in one folder, in Claude Code or Codex: an idea agent that decides and a build agent that codes.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/replikduplik/double-agent.git"
+  },
   "bin": {
     "double-agent": "install.js"
   },

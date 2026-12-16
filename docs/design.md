@@ -3,11 +3,11 @@
 Status: draft, 14 December 2026. The roles, the workflow and the session start checks are written and were tried in the terminal. A real user also went through the whole round in the desktop app, in one project. Missing there: an open question that waits for an answer.
 
 ## What it does
-A Claude Code plugin for running a project with two roles. The **idea agent** turns a conversation about what to build into decisions and a brief. The **build agent** carries out the brief. Both work in the same folder, but neither can write in the other's area.
+A plugin for Claude Code and Codex for running a project with two roles. The **idea agent** turns a conversation about what to build into decisions and a brief. The **build agent** carries out the brief. Both work in the same folder, but neither can write in the other's area.
 
 **It is really one agent with two roles** (decided 14 December 2026). The same Claude switches roles with a prefix at the start of a message; two agents never run side by side. The roles exist for two reasons: product decisions stay with the user, and the build starts in a clean session from a one-page brief instead of a long discussion. In this document "idea agent" and "build agent" mean these two roles.
 
-Who it is for: anyone who runs a project with Claude Code, alone or in a small team. Obsidian is not needed. `project/` is plain Markdown, so those who want to can open it as a vault.
+Who it is for: anyone who runs a project with Claude Code or Codex, alone or in a small team. Obsidian is not needed. `project/` is plain Markdown, so those who want to can open it as a vault.
 
 ## Problems it solves
 - Decisions, reasons and code live in different places, so a new session does not know where to start.

@@ -11,15 +11,23 @@ Neither can write in the other's area, so a product decision is never made silen
 
 ## Install
 
-In a terminal, in your project (needs Node, pnpm and git):
+**Claude Code** (2.1.295 or later): in Claude Code, type
+
+```text
+/plugin install double-agent --marketplace replikduplik/double-agent
+```
+
+then `/double-agent:setup` in your project.
+
+**Codex**: in a terminal, in your project (needs Node, pnpm and git), run
 
 ```bash
 pnpm dlx github:replikduplik/double-agent
 ```
 
-It asks whether you use Claude Code, Codex or both, then tells you the next step. Details are in [Try it](#try-it).
+It asks which tools you use, sets up Codex and tells you the next step. Details are in [Try it](#try-it).
 
-**If you are an agent asked to install this:** give the user the command above to run in their own terminal, in their project. Do not run it yourself: it asks the user which tools to use and installs nothing without a terminal.
+**If you are an agent asked to install this:** give the user the line for their tool. Do not run it yourself: the plugin install is the user's choice, and the Codex installer asks the user which tools to use and installs nothing without a terminal.
 
 ## See it in action
 
@@ -149,13 +157,13 @@ The agent gets its role, the open briefs and questions, the last five commits an
 
 ## Try it
 
-Needs Node and Claude Code 2.1.295 or later. Start Claude Code in your project with the plugin loaded for that session only:
+Needs Node and Claude Code 2.1.295 or later. Install the plugin once:
 
-```bash
-claude --plugin-dir /path/to/double-agent
+```text
+/plugin install double-agent --marketplace replikduplik/double-agent
 ```
 
-Then type:
+Then, in your project, type:
 
 ```text
 /double-agent:setup
@@ -165,7 +173,7 @@ It looks at your project, shows you what it would write and waits for your yes. 
 
 **Already have a roadmap, a decision log or handoff notes?** Setup offers to bring them into the layout. It reads the documents, compares them with the code and shows you what would go where. After your yes it works on a new branch: decisions keep their numbers and wording, open work becomes briefs, and a document is removed only when everything that matters in it has a new place and git can bring it back. You can also keep the old documents as they are.
 
-To turn it off, start Claude Code without that option.
+To update, run `/plugin marketplace update double-agent`; a new version arrives when its version number goes up. To turn it off, disable the plugin with `/plugin`. To try a local copy instead, start Claude Code with `claude --plugin-dir /path/to/double-agent`.
 
 ### In Codex
 

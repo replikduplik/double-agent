@@ -1,0 +1,15 @@
+{
+  "name": "double-agent",
+  "description": "double-agent, one plugin: an idea role and a build role in one folder.",
+  "owner": {
+    "name": "Çağdaş Şahin",
+    "url": "https://github.com/replikduplik"
+  },
+  "plugins": [
+    {
+      "name": "double-agent",
+      "source": "./",
+      "description": "Run a project with two roles in one folder, in Claude Code or Codex: an idea agent that decides and a build agent that codes."
+    }
+  ]
+}

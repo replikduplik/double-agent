@@ -1,6 +1,6 @@
 # double-agent
 
-A Claude Code plugin. `README.md` is for users, `docs/workflow.md` explains the workflow, `docs/design.md` holds the design decisions, their reasons and the trials.
+A plugin for Claude Code and Codex. `README.md` is for users, `docs/workflow.md` explains the workflow, `docs/design.md` holds the design decisions, their reasons and the trials.
 
 ## How this project is run
 This repository uses the file layout of double-agent, but the plugin is not loaded here: a broken guard would block its own repair, and it would be unclear which version is at work. So there are no roles, buttons or guard in this folder. Try the plugin in a separate sample project.
