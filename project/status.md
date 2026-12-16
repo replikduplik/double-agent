@@ -8,7 +8,6 @@ It also runs in Codex ([001](decisions/001-claude-and-codex.md)); the Codex part
 1. Publish it as a public GitHub repository (`replikduplik/double-agent`); the licence, changelog, marketplace file, install lines and CI are ready. Then try a clean install and one update (0.1.0 to 0.1.1) on another computer, also through the `pnpm dlx` line. `pnpm dlx` caches a package by its spec: running the same local tarball path again ran the old copy, so check that running the line again really updates. Keep `version` in `package.json` equal to `plugin.json`. Updates reach users only when `version` in `plugin.json` goes up.
 
 ## Waiting to be tested
-- Desktop app: after "Save progress" in the idea role and `/clear`, the new session starts as idea.
 - Desktop app: "Switch to build" in the question that follows a finished brief.
 - Codex: a project used with both tools for a while, and a Codex agent actually running into the guard (in the setup trial it refused to try, and the copied guard was checked by feeding it hook input).
 - A large task under the new rule for plans (more than one part, a new dependency or data format, or more than five files), in Claude Code and in Codex.
