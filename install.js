@@ -177,6 +177,13 @@ function fail(message) {
   process.exitCode = 1;
 }
 
-if (require.main === module) main();
+if (require.main === module) {
+  main().catch((err) => {
+    // Ctrl+C or Ctrl+D at a question closes the input: stop quietly.
+    if (err.code !== "ABORT_ERR") throw err;
+    console.error("\nNothing more installed.");
+    process.exitCode = 1;
+  });
+}
 
 module.exports = { installCodex, mergeHooks, withAgentsLine, gitRoot, AGENTS_LINE };
