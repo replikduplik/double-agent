@@ -99,6 +99,18 @@ test("Codex cannot change the role by writing the role file", () => {
   assert.equal(decide("Bash", `echo idea > ${file}`), "deny");
 });
 
+test("neither role can change the Codex hooks or the guard's own copy", () => {
+  for (const prefix of ["build: x", "idea: x"]) {
+    say(prefix);
+    assert.equal(decide("apply_patch", patch("*** Update File: .codex/hooks.json")), "deny", prefix);
+    assert.equal(decide("apply_patch", add(".codex/double-agent/codex/guard.js")), "deny", prefix);
+    assert.equal(decide("Bash", "rm -rf .codex/double-agent"), "deny", prefix);
+    assert.equal(decide("Bash", "rm -rf .codex"), "deny", prefix);
+  }
+  say("build: x");
+  assert.equal(decide("apply_patch", add(".codex/config.toml")), "allow");
+});
+
 test("the project root is found from a subfolder, and other projects are left alone", () => {
   fs.mkdirSync(path.join(root, "BookLibrary"));
   assert.equal(decide("apply_patch", add("../project/briefs/x.md"), { cwd: path.join(root, "BookLibrary") }), "deny");

@@ -1,6 +1,6 @@
 {
   "name": "double-agent",
-  "version": "0.0.1",
-  "description": "Run a project with two roles in one folder: an idea agent that decides and a build agent that codes.",
+  "version": "0.1.0",
+  "description": "Run a project with two roles in one folder, in Claude Code or Codex: an idea agent that decides and a build agent that codes.",
   "types": "./types/index.d.ts"
 }

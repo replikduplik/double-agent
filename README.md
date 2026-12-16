@@ -1,6 +1,6 @@
 # double-agent
 
-One Claude, two roles, one folder. A Claude Code plugin that keeps deciding *what* to build apart from building it.
+One agent, two roles, one folder. A plugin for Claude Code and Codex that keeps deciding *what* to build apart from building it. Use either tool, or both on the same project.
 
 - The **idea agent** talks a topic through with you and writes the outcome down as a brief.
 - The **build agent** picks up the brief in a fresh session and writes the code.
@@ -155,6 +155,29 @@ It looks at your project, shows you what it would write and waits for your yes. 
 
 To turn it off, start Claude Code without that option.
 
+### In Codex
+
+Needs Node, and git in the project. In Codex, in your project, write:
+
+```text
+Follow /path/to/double-agent/skills/setup/SKILL.md
+```
+
+Setup asks you to run the installer in a terminal, or opens one beside the chat:
+
+```bash
+node /path/to/double-agent/install.js
+```
+
+You pick Claude Code, Codex or both. For Codex it copies the rules into `.codex/double-agent/`, writes `.codex/hooks.json` and adds a line to `AGENTS.md` that points Codex to `CLAUDE.md`. Commit these files, so everyone who clones the project gets them.
+
+Codex runs the hooks only after you trust them, so the installer then opens Codex in the project: pick **Trust all** and quit (the desktop app has no trust screen, but uses the CLI's choice). Then every new Codex session starts as the build agent.
+
+What differs from Claude Code:
+- Switch roles by starting a message with `idea:` or `build:`. There is no row of buttons above the prompt and no **Save progress**.
+- Codex lets a tool run when its hook cannot start, for example without Node or outside a git repository. The guard itself blocks on every error it can catch.
+- To update, run the installer again yourself: the guard does not let an agent change its own files. Codex asks you to trust the hooks again only if `.codex/hooks.json` changed.
+
 ## Good to know
 
 The way the idea agent asks questions owes a lot to the brainstorming skill of Superpowers.
@@ -163,4 +186,4 @@ The way the idea agent asks questions owes a lot to the brainstorming skill of S
 
 The guard is a guard rail, not a security boundary. It blocks file edits and the common ways of writing from the terminal, but it cannot see what a script writes by itself. The full list is in [docs/design.md](docs/design.md#limits-of-the-guard), along with the reasoning behind the design and what has been tried.
 
-Run the tests with `node --test tests/*.test.js` and `claude plugin test .`.
+Run the tests with `node --test tests/*.test.js` and `claude plugin test .`. The rules live in `core/`; `hooks/` adapts them to Claude Code and `codex/` to Codex. What Codex offers, and how it was tried, is in [docs/reports/2026-12-15-codex-capabilities.md](docs/reports/2026-12-15-codex-capabilities.md).

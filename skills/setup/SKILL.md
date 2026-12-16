@@ -4,12 +4,14 @@ description: Set up the double-agent layout in this project.
 disable-model-invocation: true
 ---
 
-Set up double-agent in the folder this session was started in. Without old documents to bring along you touch at most three files: `project/status.md`, `CLAUDE.md` and, only if the user wants it, `.gitignore`. Talk to the user in their language.
+Set up double-agent in the folder this session was started in, for Claude Code, Codex or both. Without old documents to bring along you write at most three files: `project/status.md`, `CLAUDE.md` and, only if the user wants it, `.gitignore`. The files for Codex are written by the plugin's `install.js`, which the user runs. Talk to the user in their language.
+
+The plugin folder is the folder two levels above this file: it holds `install.js`. If you cannot tell where this file is, ask the user for the path.
 
 ## 1. Look first, write nothing
-- If `project/status.md` already exists, the project is set up: say so and stop.
+- If `project/status.md` already exists, the project is set up. If the user wants to add Codex or update its copy, do only "Run the installer" in step 3. Otherwise say so and stop.
 - If there is already a `project/` folder (in any letter case) used for something else, say that double-agent needs that name and stop.
-- Run `node --version` and `claude --version`. The hooks need Node and Claude Code 2.1.295 or later. If Node is missing or the version is too old, say so and stop; if you cannot tell the version, mention it and go on.
+- Run `node --version`. Every hook needs Node; if it is missing, say so and stop. For Claude Code also run `claude --version`: it needs 2.1.295 or later. If the version is too old, say so and stop; if you cannot tell the version, mention it and go on.
 - Read what is there: `CLAUDE.md`, the README, the package or build file, whether this is a git repository and which files it ignores.
 - If there are other documents that hold decisions, plans, open work or knowledge, such as a roadmap, a decision log or a handoff note, follow "Bring old documents along" at the end as well.
 
@@ -21,6 +23,8 @@ Fill in as much as you can from what you found, mark what you assumed, and ask o
 - **Fixed rules** the agents must always follow, such as "no personal data in the repository". Leave out what `CLAUDE.md` already says. Having none is fine.
 - **Technical foundation**, if there is code already: the lasting technical choices, with a reason only where you found one, and the rules that code must not break. Take them from the code and the documents, only what exists now, in 15 lines at most. If `CLAUDE.md` or another document already describes how the project is built, leave the whole section out, even if that document misses something: two places drift apart. If `CLAUDE.md` does not mention that document, add one line to the list above instead: "Read `<document>` before changing the structure." In an empty project leave the section out; the build agent adds it with the first choice.
 - **Should `project/` be in git?** Recommend yes. If the repository is or may become public, point out that everyone could then read the briefs and decisions. If it stays out, decisions have no history, other clones and worktrees do not get the folder, and nobody is warned when `status.md` goes stale.
+
+Say that the user picks the tools (Claude Code, Codex or both) themselves in the installer after their yes; do not pick or propose them. Each tool alone runs the whole round. With both, they share `project/`, so a brief written in one can be built in the other.
 
 Show the exact text you would write, then ask whether to write it. Stop there and wait. If the folder is not a git repository, mention that commits carry part of the workflow, but do not run `git init` unless the user asks.
 
@@ -61,10 +65,15 @@ This project uses double-agent: the idea agent decides what to build, the build 
 ## 3. Write, after the user says yes
 - If `CLAUDE.md` exists, add the section at the end and change nothing else in it, except the lines the user agreed to when old documents move. If something in it contradicts the section, show the conflict in step 2 and let the user decide.
 - If `project/` stays out of git, add `/project/` to `.gitignore`.
-- Do not create empty folders; they appear with their first file. Do not commit unless the user asks.
+- **Run the installer** first, before `project/status.md`. It asks the user which tools they use; for Codex it copies the rules into `.codex/double-agent/`, writes `.codex/hooks.json` and the line in `AGENTS.md`, names files that `.gitignore` leaves out and opens Codex so the user can trust the hooks. Open a terminal that the user sees and types in, in this folder, and run `node "<plugin>/install.js"` there. If you cannot open one, give the user that line to run in their own terminal. Never answer its questions, run it in your own shell or write its files yourself: it refuses to run without a terminal, and the user must make the choice. Wait until they say it has finished, then check whether `.codex/double-agent/` exists, so you know whether they picked Codex.
+- Stay on the current branch; a new branch is only for moving old documents. Do not create empty folders; they appear with their first file. Do not commit unless the user asks.
 
 ## 4. Finish
 Tell the user which files you wrote and that they can go on right here: a message that starts with `idea:`, followed by the first thing they want to build. From now on every new session also announces open briefs and questions.
+
+For Codex, add: a new Codex session starts as the build agent once the user has trusted the hooks; if they skipped that in the installer, starting `codex` in a terminal in this folder shows the trust screen again. In Codex the roles switch with `idea:` and `build:` at the start of a message; there is no row of buttons. Files that the installer named as ignored by `.gitignore` are added with `git add -f` when the user commits.
+
+To update the Codex copy later, the user runs the installer again: the guard does not let an agent change its own files.
 
 If they send an `idea:` message before they have approved the files, the roles do not work yet. Say so, ask for the approval again and keep their message for afterwards.
 
