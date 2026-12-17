@@ -1,6 +1,6 @@
 // UserPromptSubmit for Codex: switches the role when the message starts with "idea:" or "build:",
-// or when it is the user's answer "Switch to idea" or "Switch to build" to a question. Codex sends
-// an answer as a new message, numbered like "1\. Switch to build".
+// or on a role choice in a numbered or structured desktop reply.
+const { desktopChoice } = require("./answer.js");
 const { roleText } = require("../core/role-text.js");
 const { roleFromAnswer, roleFromPrefix } = require("../core/role-switch.js");
 const { findRoot, readInput, store } = require("./common.js");
@@ -13,7 +13,8 @@ try {
   if (root) {
     const roles = store(root);
     const prefix = roleFromPrefix(input.prompt);
-    const answered = roleFromAnswer(String(input.prompt).trim().replace(/^\d+\\?\.\s*/, ""));
+    const text = String(input.prompt).trim();
+    const answered = desktopChoice(text)?.role ?? roleFromAnswer(text.replace(/^\d+\\?\.\s*/, ""));
     const role = prefix?.role ?? answered;
     if (role && role !== roles.readRole(input.session_id)) {
       roles.writeRole(input.session_id, role);

@@ -94,6 +94,119 @@ test("the answer to a question switches the role", () => {
   assert.equal(decide("apply_patch", add("src/app.js")), "deny");
 });
 
+function choice(answer, index = 0) {
+  return {
+    questionItemId: JSON.stringify(["request_user_input_async", "call_test", index]),
+    question: "How should we continue?",
+    answer,
+  };
+}
+
+function reply(...answers) {
+  return "<send_user_message_question_reply>\n" + JSON.stringify(answers) + "\n</send_user_message_question_reply>\n";
+}
+
+test("desktop replies switch both ways, including a batch with one role choice", () => {
+  assert.match(say(reply(choice("Switch to idea"))), /switched to the idea agent/);
+  assert.equal(decide("apply_patch", add("todo.js")), "deny");
+  assert.match(say(reply(choice("Approved"), choice("Switch to build", 1))), /switched to the build agent/);
+  assert.equal(decide("apply_patch", add("todo.js")), "allow");
+});
+
+test("only an unambiguous role answer in a complete question reply switches", () => {
+  say("idea: start");
+  const answer = choice("Switch to build");
+  for (const prompt of [
+    reply({ ...answer, question: "Switch to build", answer: "New session" }),
+    reply({ ...answer, questionItemId: "other" }),
+    reply({ ...answer, answer: ["Switch to build"] }),
+    reply(answer, choice("Switch to idea", 1)),
+    reply(answer).replace("[{", "[bad{"),
+    "Example: " + reply(answer),
+    reply(answer) + "extra text",
+  ]) assert.equal(say(prompt), "", prompt);
+  assert.equal(decide("apply_patch", add("todo.js")), "deny");
+});
+
+// Simulate the next tool in a turn where UserPromptSubmit never saw the answer.
+function questionLog(answer) {
+  const folder = path.join(home, "sessions");
+  fs.mkdirSync(folder, { recursive: true });
+  const file = path.join(folder, "rollout-test-01a27b3e-d9b6.jsonl");
+  const selected = choice(answer);
+  const question = {
+    type: "response_item",
+    payload: {
+      type: "function_call", name: "request_user_input_async", call_id: "call_test",
+      arguments: JSON.stringify({ questions: [{ title: selected.question, options: [answer, "New session"] }] }),
+    },
+  };
+  const event = {
+    type: "event_msg",
+    payload: {
+      type: "item_completed", thread_id: "01a27b3e-d9b6", turn_id: "t1",
+      item: { type: "UserMessage", content: [{ type: "text", text: reply(selected) }] },
+    },
+  };
+  const write = (...lines) => fs.writeFileSync(file, lines.map((line) => JSON.stringify(line)).join("\n") + "\n");
+  return { file, question, event, write };
+}
+
+test("a mid-turn choice updates the guard and delivers instructions once", () => {
+  for (const role of ["idea", "build"]) {
+    const { file, question, event, write } = questionLog("Switch to " + role);
+    write({ padding: "a".repeat(70000) }, question, event);
+    const check = () => run("guard.js", {
+      tool_name: "Bash", tool_input: { command: "git status --short" }, transcript_path: file,
+    });
+    const first = check();
+    assert.equal(first.status, 0, first.stderr);
+    const context = JSON.parse(first.stdout).hookSpecificOutput.additionalContext;
+    assert.ok(context.includes("switched to the " + role + " agent"));
+    assert.match(context, role === "idea" ? /You are now the idea agent/ : /You are the build agent/);
+    assert.equal(check().stdout, "");
+    assert.equal(decide("apply_patch", add("todo.js")), role === "idea" ? "deny" : "allow");
+  }
+});
+
+test("a choice applies before checking the very first write", () => {
+  const { file, question, event, write } = questionLog("Switch to idea");
+  write(question, event);
+  assert.equal(decide("Bash", "echo x > todo.js", { transcript_path: file }), "deny");
+});
+
+test("unverified, old or missing replies leave the guard in its current role", () => {
+  say("idea: start");
+  const { file, question, event, write } = questionLog("Switch to build");
+  const check = (extra = {}) => assert.equal(decide("apply_patch", add("todo.js"), { transcript_path: file, ...extra }), "deny");
+  check();
+  write(question, event);
+  check({ turn_id: "another" });
+  const outside = path.join(root, path.basename(file));
+  fs.copyFileSync(file, outside);
+  check({ transcript_path: outside });
+  for (const lines of [
+    [event],
+    [question],
+    [question, { type: "event_msg", payload: { type: "task_started" } }, event],
+    [question, event, { type: "event_msg", payload: { type: "task_complete" } }],
+    [question, event, { ...event, payload: { ...event.payload, item: {
+      type: "UserMessage", content: [{ type: "text", text: "cancel" }],
+    } } }],
+    [question, { padding: "a".repeat(70000) }, event],
+    [question, { ...event, payload: { ...event.payload, thread_id: "another" } }],
+    [question, { ...event, payload: { ...event.payload, item: { ...event.payload.item, type: "AgentMessage" } } }],
+    [{ ...question, payload: { ...question.payload, call_id: "another" } }, event],
+    [{ ...question, payload: { ...question.payload, arguments: '{"questions":[{"title":"How should we continue?","options":["New session"]}]}' } }, event],
+  ]) {
+    write(...lines);
+    check();
+  }
+  write(question, event);
+  fs.appendFileSync(file, '{"type":');
+  check();
+});
+
 test("a failing guard blocks instead of allowing", () => {
   say("idea: x");
   fs.writeFileSync(path.join(home, "double-agent", "roles", "01a27b3e-d9b6"), "admin");

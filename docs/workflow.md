@@ -55,7 +55,9 @@ sequenceDiagram
     end
 ```
 
-Between the two sessions the idea agent asks whether to build here (`Switch to build`) or in a new session. If you pick a new session and the agent has a tool that starts one, as in the Claude desktop app, it opens it itself in the same folder, asking it to build the brief; it shows up under this session and you can archive either when you are done. Otherwise you open it yourself.
+After the brief, choose `Switch to build` to continue in the same chat. Choosing a new session keeps the original chat in idea. When a chat creation tool is available, the agent opens a new chat in the same folder and asks it to build the named brief, starting with the next phase. Otherwise it gives you a message to paste into a new chat.
+
+In Codex, the agent waits for your choice. A reply can arrive while the turn is still running. Before a tool runs, the hook can read up to 64 KiB from the end of the current local session file. It checks the latest user event against the session, turn, question and offered option. It stores only the role and sends no transcript text. If the switch is unconfirmed, start your next message with `idea:` or `build:`.
 
 ### What each step leaves behind
 

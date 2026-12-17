@@ -4,6 +4,8 @@
 const path = require("node:path");
 const { findViolation, realPath, shellTargets } = require("../core/guard.js");
 const { wikiReminder } = require("../core/wiki-reminder.js");
+const { roleText } = require("../core/role-text.js");
+const { recentChoice } = require("./answer.js");
 const { findRoot, readInput, store } = require("./common.js");
 const { patchTargets } = require("./patch-targets.js");
 
@@ -19,6 +21,12 @@ try {
   if (found) {
     const root = realPath(found);
     const roles = store(root);
+    const role = recentChoice(input);
+    let additionalContext;
+    if (role && role !== roles.readRole(input.session_id)) {
+      additionalContext = `double-agent: switched to the ${role} agent with the user's answer.\n\n${roleText(role)}`;
+      roles.writeRole(input.session_id, role);
+    }
     const reason = check(input, root, roles) ?? reminder(input, root, roles);
     if (reason) {
       console.log(
@@ -26,10 +34,12 @@ try {
           hookSpecificOutput: {
             hookEventName: "PreToolUse",
             permissionDecision: "deny",
-            permissionDecisionReason: `double-agent: ${reason}`,
+            permissionDecisionReason: `double-agent: ${reason}` + (additionalContext ? "\n\n" + additionalContext : ""),
           },
         }),
       );
+    } else if (additionalContext) {
+      console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext } }));
     }
   }
 } catch (err) {

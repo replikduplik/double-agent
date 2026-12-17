@@ -25,6 +25,8 @@ When no open question would change what gets built, or when the user asks you to
 ## 3. Write and hand over
 After the user says yes, and before you write any file, read `${CLAUDE_SKILL_DIR}/write.md` and follow it to the end: it says how to write the files, has the brief checked, commits them and hands the brief over to the build agent.
 
-If the user wants to start building before there is a brief, do not just refuse. Ask, with your question tool if you have one: write the brief first, or `Switch to build` and start without one. Label that option exactly so, in English: picking it switches the role. Recommend the brief if product choices are still open or the reasons would otherwise be lost.
+If the user wants to start building before there is a brief, offer to write the brief first or `Switch to build` and start without one. Use the exact English label in your question tool. Recommend the brief if product choices are still open or the reasons would otherwise be lost.
+
+In Codex, keep a role question open until the user answers. After `request_user_input_async`, wait with the sleep tool as needed. Never end the turn with the question pending. A tool acknowledgment is not a choice. If they select `Switch to build` without a switch notice, run `git status --short` once to let the hook check the answer. Without confirmation, ask for `build:` and stop before coding.
 
 If the conversation ends without a decision, do not write a brief. Offer to add it to `project/ideas.md` in one line, creating the file if needed, and to commit that file alone.

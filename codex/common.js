@@ -19,9 +19,10 @@ function findRoot(cwd) {
 
 // Roles live outside the project, in Codex's own folder, where the agent cannot write them
 // without the user's approval and the guard blocks it anyway.
+const codexHome = process.env.CODEX_HOME || path.join(os.homedir(), ".codex");
+
 function store(root) {
-  const codexHome = process.env.CODEX_HOME || path.join(os.homedir(), ".codex");
   return roleStore({ dataDir: path.join(codexHome, "double-agent"), projectDir: root, dataDirName: "the Codex data folder" });
 }
 
-module.exports = { findRoot, readInput, store };
+module.exports = { codexHome, findRoot, readInput, store };

@@ -58,7 +58,7 @@
 <section class="band"><div class="in"><h2>Claude Code, Codex or both</h2><p class="lead">Each tool runs the whole round on its own. With both, they share <code>project/</code>, so you can talk an idea through in one and build it in the other.</p>
 <div class="tools">
 <div><h3>Claude Code</h3><ul><li>A plugin installed in the project, not for your whole account, so its hooks run only there. Commit <code>.claude/settings.json</code> and everyone who clones the project is offered it.</li><li>Buttons above the prompt: <b>Save progress</b> and <b>Switch to idea</b> or <b>build</b>.</li><li>Needs Claude Code 2.1.295 or later.</li></ul></div>
-<div><h3>Codex</h3><ul><li>The installer puts the rules in <code>.codex/</code>. Commit them to share them with your team.</li><li>Switch roles with <code>idea:</code> and <code>build:</code>.</li><li>Needs pnpm and git in the project.</li></ul></div>
+<div><h3>Codex</h3><ul><li>The installer puts the rules in <code>.codex/</code>. Commit them to share them with your team.</li><li>Switch roles in the same chat with <code>idea:</code> or <code>build:</code>. Use these if a question disappears or a switch is unconfirmed.</li><li>Needs pnpm and git in the project.</li></ul></div>
 </div></div></section>
 
 <section id="install" class="band start"><div class="in two"><div><h2>Try it in a project</h2><p class="lead">Setup looks at your project, shows what it would write and waits for your yes. Role rules stay inactive until the plugin finds <code>project/status.md</code>.</p>
