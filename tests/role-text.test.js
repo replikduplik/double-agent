@@ -5,6 +5,11 @@ const path = require("node:path");
 const { test } = require("node:test");
 const { roleText, skillDir } = require("../core/role-text.js");
 
+test("Windows line endings keep skill metadata out of the instructions", (t) => {
+  t.mock.method(fs, "readFileSync", () => "---\r\nname: idea\r\n---\r\n\r\nFirst\r\nSecond\r\n");
+  assert.equal(roleText("idea"), "First\nSecond");
+});
+
 for (const role of ["idea", "build"]) {
   test(`the ${role} instructions name files that exist, by their full path`, () => {
     const text = roleText(role);

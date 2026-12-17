@@ -338,6 +338,9 @@ test("git commands that change many files count the files they would touch", () 
 
   // A new brief that is not committed yet would be swept away.
   fs.writeFileSync(path.join(root, "project", "briefs", "new.md"), "x");
+  assert.equal(shellDenied("cd src && git stash -u"), true, "stash covers the repository from a subfolder");
+  assert.equal(shellDenied("cd src && git stash push -u -- ."), false, "a path limits stash to that subfolder");
+  assert.equal(shellDenied("cd src && git stash push -u -- ../project"), true, "paths start at the current folder");
   for (const command of ["git stash -u", "git stash --include-untracked", "git clean -fd", "git clean -f -d", "cd src && git clean -fd ..", "git clean -fd project"]) {
     assert.equal(shellDenied(command), true, command);
   }
@@ -564,7 +567,7 @@ test("no wiki reminder when project/ is kept out of git or the layout is missing
 
 test("a new session hears what was left unfinished", () => {
   const text = "# Status\n\n## In progress\n- Search (idea): notes too.\n  Next: brief.\n\n## Open briefs\nNone.\n";
-  status(text);
+  status(text.replaceAll("\n", "\r\n"));
   const out = start("clear");
   assert.match(out.systemMessage, /unfinished work was saved/);
   assert.match(out.hookSpecificOutput.additionalContext, /is committed:\n- Search \(idea\): notes too\.\n  Next: brief\.(\n\n|$)/);

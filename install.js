@@ -16,7 +16,8 @@ const DLX = `${(process.env.npm_config_user_agent ?? "").startsWith("npm/") ? "n
 const FROM_PACKAGE = PLUGIN_DIR.split(path.sep).includes("node_modules");
 const SELF = FROM_PACKAGE ? DLX : `node "${path.join(PLUGIN_DIR, "install.js")}"`;
 const COPY = ["core", "codex", "skills"];
-const TARGET = path.join(".codex", "double-agent");
+// Also embedded in JSON as part of a shell command, so always use forward slashes.
+const TARGET = ".codex/double-agent";
 const AGENTS_LINE = "Read CLAUDE.md before anything else; it holds this project's instructions.";
 // Where the Codex desktop app keeps its CLI, for users who have no `codex` on their PATH.
 const BUNDLED_CODEX = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
@@ -97,8 +98,9 @@ function listFiles(dir) {
 
 // A `build/` line in .gitignore, for example, leaves out skills/build/.
 function ignoredFiles(root, files) {
-  const r = spawnSync("git", ["check-ignore", "--stdin"], { cwd: root, input: files.join("\n"), encoding: "utf8" });
-  return r.stdout.split("\n").filter(Boolean);
+  const input = files.map((file) => file.split(path.sep).join("/")).join("\0") + "\0";
+  const r = spawnSync("git", ["check-ignore", "--stdin", "-z"], { cwd: root, input, encoding: "utf8" });
+  return r.stdout.split("\0").filter(Boolean).map((file) => path.normalize(file));
 }
 
 function findCodex() {

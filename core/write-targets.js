@@ -112,9 +112,11 @@ function wholeTreeTargets(args, cwd) {
     } else if (action === "push" || action === "save" || action.startsWith("-")) {
       const dashes = rest.indexOf("--");
       const paths = dashes === -1 ? [] : rest.slice(dashes + 1);
-      found = run(cwd, "diff", "HEAD", "--name-only", "--", ...paths.map((p) => path.resolve(cwd, p)));
+      // Let Git resolve paths from cwd. An unrestricted stash includes the whole
+      // repository (:/), even from a subfolder, without a Windows drive prefix.
+      found = run(cwd, "diff", "HEAD", "--name-only", "--", ...paths);
       if (has("-u", "--include-untracked", "-a", "--all")) {
-        const where = paths.length > 0 ? paths.map((p) => path.resolve(cwd, p)) : [top(cwd) ?? cwd];
+        const where = paths.length > 0 ? paths : [":/"];
         found.push(...run(cwd, "ls-files", "--others", "--exclude-standard", "--full-name", "--", ...where));
       }
     } else {
@@ -131,20 +133,18 @@ function wholeTreeTargets(args, cwd) {
   } else {
     return [];
   }
-  // Paths from git diff and stash are relative to the top of the repository.
-  const root = top(cwd);
-  return root ? found.map((file) => path.join(root, file)) : [];
+  // Git reports names from the repository root. Walk up from cwd so Git and
+  // Node cannot disagree on the short and long forms of a Windows folder.
+  if (found.length === 0) return [];
+  const root = path.resolve(cwd, run(cwd, "rev-parse", "--show-cdup")[0] ?? ".");
+  return found.map((file) => path.join(root, file));
 }
 
 // Lines of a git command's output; none outside a repository. A folder that is not known blocks.
 function run(cwd, ...args) {
   if (cwd === null) throw new ParseError("the folder of this git command is not known");
   const result = spawnSync("git", ["-c", "core.quotePath=false", ...args], { cwd, encoding: "utf8" });
-  return result.status === 0 ? result.stdout.split("\n").filter(Boolean) : [];
-}
-
-function top(cwd) {
-  return run(cwd, "rev-parse", "--show-toplevel")[0] ?? null;
+  return result.status === 0 ? result.stdout.split(/\r?\n/).filter(Boolean) : [];
 }
 
 function operands(args) {

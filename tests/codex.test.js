@@ -106,7 +106,10 @@ test("a failing guard blocks instead of allowing", () => {
 test("Codex cannot change the role by writing the role file", () => {
   const file = path.join(home, "double-agent", "roles", "01a27b3e-d9b6");
   assert.equal(decide("apply_patch", add(file)), "deny");
-  assert.equal(decide("Bash", `echo idea > ${file}`), "deny");
+  // Bash consumes unquoted backslashes. Check both native and Git Bash paths.
+  assert.equal(decide("Bash", `echo idea > "${file}"`), "deny");
+  const bashPath = file.split(path.sep).join("/").replace(/^([A-Za-z]):/, (_, drive) => `/${drive.toLowerCase()}`);
+  assert.equal(decide("Bash", `echo idea > ${bashPath}`), "deny");
 });
 
 test("neither role can change the Codex hooks or the guard's own copy", () => {

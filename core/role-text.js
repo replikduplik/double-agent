@@ -8,8 +8,9 @@ function roleText(role) {
   const dir = skillDir(role);
   const skill = fs.readFileSync(path.join(dir, "SKILL.md"), "utf8");
   return skill
+    .replaceAll("\r\n", "\n")
     .replace(/^---\n[\s\S]*?\n---\n/, "")
-    .replaceAll("${CLAUDE_SKILL_DIR}", dir)
+    .replaceAll("${CLAUDE_SKILL_DIR}/", () => dir + path.sep)
     .trim();
 }
 

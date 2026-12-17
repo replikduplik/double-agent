@@ -16,7 +16,7 @@ function sessionContext({ root, source, sessionId, store }) {
   if (!fs.existsSync(statusFile)) return null;
 
   dropOldFiles();
-  const status = fs.readFileSync(statusFile, "utf8");
+  const status = fs.readFileSync(statusFile, "utf8").replaceAll("\r\n", "\n");
   const unfinished = inProgress(status);
 
   // The desktop app reports /clear as "startup", so every new session counts. Without unfinished
@@ -109,13 +109,18 @@ function sessionContext({ root, source, sessionId, store }) {
       .map((line) => line.trim().replace(/^\S+\s+/, ""));
   }
 
+  // Use the same paths as Markdown links and Git on every platform.
+  function projectPath(file) {
+    return path.relative(root, file).split(path.sep).join("/");
+  }
+
   // Read from the files themselves, so there is no index that could go stale.
   function wikiPages() {
     return markdownFiles(path.join(root, "project", "wiki"))
       .sort()
       .map((file) => {
         const title = /^# (.+)$/m.exec(fs.readFileSync(file, "utf8"))?.[1] ?? path.basename(file, ".md");
-        return `- ${title}: ${path.relative(root, file)}`;
+        return `- ${title}: ${projectPath(file)}`;
       });
   }
 
@@ -150,7 +155,7 @@ function sessionContext({ root, source, sessionId, store }) {
       for (const [, link] of fs.readFileSync(file, "utf8").matchAll(/\]\(([^)\s#]+\.md)(?:#[^)]*)?\)/g)) {
         if (/^[a-z]+:/i.test(link)) continue;
         if (!fs.existsSync(path.resolve(path.dirname(file), decodeURI(link)))) {
-          broken.push(`${path.relative(root, file)} links to a missing file: ${link}`);
+          broken.push(`${projectPath(file)} links to a missing file: ${link}`);
         }
       }
     }
