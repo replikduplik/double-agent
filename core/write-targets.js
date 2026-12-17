@@ -4,7 +4,7 @@ const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { ParseError, tokenize, splitCommand, resolveCd } = require("./shell.js");
+const { ParseError, tokenize, splitCommand, resolveCd, nativePath } = require("./shell.js");
 
 const EVERY_OPERAND = new Set(["rm", "rmdir", "unlink", "shred", "touch", "mkdir", "truncate", "tee", "mv"]);
 const LAST_OPERAND = new Set(["cp", "install", "ln", "rsync"]);
@@ -165,7 +165,7 @@ function expand(word, cwd, known) {
 
 // null when the path cannot be known, such as "$FILE" or a relative path after "cd $DIR".
 function resolveWord(word, cwd, known) {
-  const { text } = expand(word, cwd, known);
+  const text = nativePath(expand(word, cwd, known).text);
   if (text === "" || /^[$`]/.test(text)) return null;
   if (text === "~" || text.startsWith("~/")) return path.join(os.homedir(), text.slice(1));
   if (path.isAbsolute(text)) return path.normalize(text);

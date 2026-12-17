@@ -368,6 +368,22 @@ test("a patch applied with git counts its files", () => {
   assert.equal(shellDenied("git apply < change.patch"), true, "a patch from the input cannot be read");
 });
 
+test("Git Bash drive paths are read as Windows paths", () => {
+  const { nativePath } = require("../core/shell.js");
+  assert.equal(nativePath("/c/Users/me/app/src/a.js", "win32"), "C:\\Users\\me\\app\\src\\a.js");
+  assert.equal(nativePath("/d", "win32"), "D:\\");
+  assert.equal(nativePath("/tmp/a.md", "win32"), "/tmp/a.md");
+  assert.equal(nativePath("/c/Users/me", "darwin"), "/c/Users/me");
+});
+
+test("on Windows a brief named with a Git Bash path is still guarded", { skip: process.platform !== "win32" }, () => {
+  fs.mkdirSync(path.join(root, "project", "briefs"));
+  const gitBash = root.replace(/^([A-Za-z]):/, (_, drive) => `/${drive.toLowerCase()}`).replaceAll("\\", "/");
+  assert.equal(shellDenied(`echo x > ${gitBash}/project/briefs/a.md`), true);
+  assert.equal(shellDenied(`cd ${gitBash}/project && echo x > briefs/a.md`), true);
+  assert.equal(shellDenied(`echo x > ${gitBash}/src/a.js`), false);
+});
+
 test("an unreadable command is blocked with a reason", () => {
   assert.equal(shellDenied("echo 'open"), true);
 });

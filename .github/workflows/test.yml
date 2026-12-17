@@ -10,13 +10,21 @@ permissions:
 
 jobs:
   test:
-    # Linux only: macOS runners often wait in a long queue, and the tests
-    # are run on macOS locally before every commit.
-    runs-on: ubuntu-latest
+    # No macOS: its runners often wait in a long queue, and the tests are run
+    # on macOS locally before every commit. Windows runs the shell steps in
+    # Git Bash, the shell Claude Code uses there.
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         node: [20, 24]
+        include:
+          - os: windows-latest
+            node: 24
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

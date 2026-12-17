@@ -45,10 +45,10 @@ const say = (prompt) => {
 };
 
 test("patch lines give the files an edit touches", () => {
-  const cwd = "/p";
-  assert.deepEqual(patchTargets(patch("*** Update File: a.txt", "*** Move to: b/c.txt", "@@", "-x", "+y"), cwd), ["/p/a.txt", "/p/b/c.txt"]);
-  assert.deepEqual(patchTargets(patch("*** Delete File: d.txt"), cwd), ["/p/d.txt"]);
-  assert.deepEqual(patchTargets(add("/abs/e.txt"), cwd), ["/abs/e.txt"]);
+  const cwd = path.resolve("/p");
+  assert.deepEqual(patchTargets(patch("*** Update File: a.txt", "*** Move to: b/c.txt", "@@", "-x", "+y"), cwd), [path.join(cwd, "a.txt"), path.join(cwd, "b", "c.txt")]);
+  assert.deepEqual(patchTargets(patch("*** Delete File: d.txt"), cwd), [path.join(cwd, "d.txt")]);
+  assert.deepEqual(patchTargets(add("/abs/e.txt"), cwd), [path.resolve("/abs/e.txt")]);
   assert.throws(() => patchTargets("hello", cwd));
   assert.throws(() => patchTargets(patch(), cwd));
 });

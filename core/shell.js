@@ -338,8 +338,16 @@ function resolveCd(ctx, args) {
     ctx.cwd = null;
     return;
   }
+  target = nativePath(target);
   if (path.isAbsolute(target)) ctx.cwd = target;
   else ctx.cwd = ctx.cwd === null ? null : path.resolve(ctx.cwd, target);
 }
 
-module.exports = { tokenize, splitCommand, resolveCd, ParseError };
+// On Windows the shell is Git Bash, which names C:\Users as /c/Users. Node would read that as a
+// folder on the current drive, outside the project, and the guard would let the write through.
+function nativePath(text, platform = process.platform) {
+  const drive = platform === "win32" && /^\/([a-zA-Z])(\/|$)/.exec(text);
+  return drive ? `${drive[1].toUpperCase()}:\\${text.slice(3).replaceAll("/", "\\")}` : text;
+}
+
+module.exports = { tokenize, splitCommand, resolveCd, nativePath, ParseError };
