@@ -36,8 +36,9 @@ function sessionContext({ root, source, sessionId, store }) {
   for (const [kind, folder] of [["brief", "project/briefs/"], ["question", "docs/questions/"]]) {
     const items = openItems(status).filter(({ file }) => file.startsWith(folder));
     if (items.length === 0) continue;
-    context.push(`Open ${kind}s:\n${items.map(({ title, file }) => `- ${title}: ${file}`).join("\n")}`);
-    notices.push(`${items.length} open ${kind}(s): ${items.map(({ title }) => title).join(", ")}`);
+    const named = ({ title, note }) => (note ? `${title} (${note})` : title);
+    context.push(`Open ${kind}s:\n${items.map((item) => `- ${named(item)}: ${item.file}`).join("\n")}`);
+    notices.push(`${items.length} open ${kind}(s): ${items.map(named).join(", ")}`);
   }
 
   // Checks of accepted work that need a device, a key or a real user: only their number.
@@ -80,11 +81,13 @@ function sessionContext({ root, source, sessionId, store }) {
 
   return { context, notices };
 
-  // Lines such as "- [ ] [Title](briefs/file.md)"; links in status.md are relative to project/.
+  // Lines such as "- [ ] [Title](briefs/file.md): phase 2 next"; links in status.md are relative
+  // to project/. The note after the link says where a brief stands.
   function openItems(status) {
-    return [...status.matchAll(/^\s*- \[ \] \[([^\]]+)\]\(([^)\s]+\.md)\)/gm)].map(([, title, link]) => ({
+    return [...status.matchAll(/^\s*- \[ \] \[([^\]]+)\]\(([^)\s]+\.md)\)(.*)$/gm)].map(([, title, link, rest]) => ({
       title,
       file: path.posix.join("project", link),
+      note: rest.replace(/^[\s:;,.–—-]+/, "").trim().slice(0, 120),
     }));
   }
 

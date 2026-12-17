@@ -326,6 +326,20 @@ test("role files older than 90 days are dropped", () => {
   assert.deepEqual(fs.readdirSync(path.join(data, "roles")), ["recent"]);
 });
 
+test("session start announces where a brief stands", () => {
+  fs.mkdirSync(path.join(root, "project", "briefs"));
+  fs.writeFileSync(path.join(root, "project", "briefs", "a.md"), "");
+  fs.writeFileSync(path.join(root, "project", "briefs", "b.md"), "");
+  fs.writeFileSync(
+    path.join(root, "project", "status.md"),
+    "## Open briefs\n- [ ] [Shelves](briefs/a.md): phase 1 done, phase 2 next\n- [ ] [Tags](briefs/b.md)\n",
+  );
+  const out = start();
+  assert.match(out.systemMessage, /2 open brief\(s\): Shelves \(phase 1 done, phase 2 next\), Tags$/m);
+  assert.match(out.hookSpecificOutput.additionalContext, /- Shelves \(phase 1 done, phase 2 next\): project\/briefs\/a\.md/);
+  assert.match(out.hookSpecificOutput.additionalContext, /- Tags: project\/briefs\/b\.md/);
+});
+
 test("session start counts the checks waiting to be tested", () => {
   fs.writeFileSync(
     path.join(root, "project", "status.md"),

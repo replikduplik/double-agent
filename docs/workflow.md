@@ -133,6 +133,7 @@ A small to-do list library with add, toggle and filter by tag.
 - [Tag filter](briefs/2026-12-10-tag-filter.md): fast enough with 5,000 to-dos on a phone
 ```
 - ◆ Each open brief and question is one line in exactly this form. The session start script looks for `- [ ] [Title](briefs/….md)` and `- [ ] [Title](../docs/questions/….md)`; anything else is not announced.
+- A short note after the link says where a brief stands, such as `: phase 1 done, phase 2 next`. The build agent writes it when it commits part of a brief, and a new session announces it with the title.
 - ◆ 30 lines at most, otherwise you get a warning.
 - ◆ "Waiting to be tested" holds checks of work you accepted that can only be done later, on a device or with a key the agent does not have. The brief closes anyway; each line links to it and goes once you have checked it. A new session hears only how many there are.
 - Only the present: no history and no list of finished work.
