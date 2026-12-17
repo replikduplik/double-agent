@@ -1,9 +1,10 @@
 // Finds the files a bash command writes, moves or deletes. It knows the common forms only:
 // a script that writes files by itself (npm run format, node build.js) is not seen.
+const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { tokenize, splitCommand, resolveCd } = require("./shell.js");
+const { ParseError, tokenize, splitCommand, resolveCd } = require("./shell.js");
 
 const EVERY_OPERAND = new Set(["rm", "rmdir", "unlink", "shred", "touch", "mkdir", "truncate", "tee", "mv"]);
 const LAST_OPERAND = new Set(["cp", "install", "ln", "rsync"]);
@@ -60,6 +61,7 @@ function writeTargets(command, cwd, vars = {}) {
       add(args.filter((w) => w.text.startsWith("of=")).map((w) => ({ ...w, text: w.text.slice(3) })));
     } else if (name === "git") {
       add(gitOperands(args));
+      targets.push(...wholeTreeTargets(args.map((word) => word.text), ctx.cwd));
     }
   }
   return targets;
@@ -84,6 +86,65 @@ function gitOperands(args) {
       return dashes === -1 ? [] : rest.slice(dashes + 1);
     }
   }
+}
+
+// git commands that change many files at once: stash, clean, reset --hard and apply. Git itself
+// is asked which files they would touch, so ordinary use stays open and only those files count.
+function wholeTreeTargets(args, cwd) {
+  const [sub, ...rest] = args;
+  const has = (...options) => rest.some((arg) => options.includes(arg));
+  let found;
+  if (sub === "clean") {
+    if (has("-n", "--dry-run")) return [];
+    // The same clean as a dry run: drop -f and -i, which may sit inside "-fdx".
+    const flags = rest
+      .filter((arg) => !["--force", "--interactive"].includes(arg))
+      .map((arg) => (/^-[a-zA-Z]+$/.test(arg) ? arg.replace(/[fi]/g, "") : arg))
+      .filter((arg) => arg !== "-");
+    found = run(cwd, "clean", "-n", ...flags).map((line) => line.replace(/^Would (?:remove|skip repository) /, ""));
+    return found.map((file) => path.resolve(cwd, file));
+  }
+  if (sub === "stash") {
+    const [action = "push", ...more] = rest;
+    if (action === "pop" || action === "apply") {
+      const ref = more.find((arg) => !arg.startsWith("-"));
+      found = run(cwd, "stash", "show", "--name-only", "--include-untracked", ...(ref ? [ref] : []));
+    } else if (action === "push" || action === "save" || action.startsWith("-")) {
+      const dashes = rest.indexOf("--");
+      const paths = dashes === -1 ? [] : rest.slice(dashes + 1);
+      found = run(cwd, "diff", "HEAD", "--name-only", "--", ...paths.map((p) => path.resolve(cwd, p)));
+      if (has("-u", "--include-untracked", "-a", "--all")) {
+        const where = paths.length > 0 ? paths.map((p) => path.resolve(cwd, p)) : [top(cwd) ?? cwd];
+        found.push(...run(cwd, "ls-files", "--others", "--exclude-standard", "--full-name", "--", ...where));
+      }
+    } else {
+      return [];
+    }
+  } else if (sub === "reset" && has("--hard", "--merge", "--keep")) {
+    const commit = rest.find((arg) => !arg.startsWith("-"));
+    found = run(cwd, "diff", "--name-only", commit ?? "HEAD");
+  } else if (sub === "apply") {
+    if (has("--cached", "--check", "--stat", "--numstat", "--summary")) return [];
+    const patches = rest.filter((arg) => !arg.startsWith("-"));
+    if (patches.length === 0) throw new ParseError("git apply reads its patch from the input; give it as a file");
+    return run(cwd, "apply", "--numstat", ...rest).map((line) => path.resolve(cwd, line.split("\t")[2] ?? ""));
+  } else {
+    return [];
+  }
+  // Paths from git diff and stash are relative to the top of the repository.
+  const root = top(cwd);
+  return root ? found.map((file) => path.join(root, file)) : [];
+}
+
+// Lines of a git command's output; none outside a repository. A folder that is not known blocks.
+function run(cwd, ...args) {
+  if (cwd === null) throw new ParseError("the folder of this git command is not known");
+  const result = spawnSync("git", ["-c", "core.quotePath=false", ...args], { cwd, encoding: "utf8" });
+  return result.status === 0 ? result.stdout.split("\n").filter(Boolean) : [];
+}
+
+function top(cwd) {
+  return run(cwd, "rev-parse", "--show-toplevel")[0] ?? null;
 }
 
 function operands(args) {

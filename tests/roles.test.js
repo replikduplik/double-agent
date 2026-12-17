@@ -313,6 +313,51 @@ test("the idea role writes only under project/ from the shell too", () => {
   }
 });
 
+test("git commands that change many files count the files they would touch", () => {
+  git("init", "-q", "-b", "main");
+  commit("project/status.md", "chore: start");
+  commit("src/a.js", "feat: a");
+  commit("project/briefs/old.md", "docs: brief");
+
+  // Only code is changed or new: the build role keeps its usual commands.
+  fs.writeFileSync(path.join(root, "src", "a.js"), "changed");
+  fs.writeFileSync(path.join(root, "src", "b.js"), "new");
+  for (const command of ["git stash", "git stash -u", "git clean -fd", "git reset --hard", "git stash list", "git clean -n"]) {
+    assert.equal(shellDenied(command), false, command);
+  }
+
+  // A new brief that is not committed yet would be swept away.
+  fs.writeFileSync(path.join(root, "project", "briefs", "new.md"), "x");
+  for (const command of ["git stash -u", "git stash --include-untracked", "git clean -fd", "git clean -f -d", "cd src && git clean -fd ..", "git clean -fd project"]) {
+    assert.equal(shellDenied(command), true, command);
+  }
+  assert.equal(shellDenied("git stash"), false, "git stash leaves new files alone");
+
+  // A change to a committed brief would be undone or put away.
+  fs.writeFileSync(path.join(root, "project", "briefs", "old.md"), "edited");
+  for (const command of ["git stash", "git reset --hard", "git reset --hard HEAD~1", "git stash push -- project"]) {
+    assert.equal(shellDenied(command), true, command);
+  }
+  assert.equal(shellDenied("git stash push -- src"), false);
+
+  // The idea role may not touch code this way either.
+  setRole("idea");
+  assert.equal(shellDenied("git stash push -- src"), true);
+  assert.equal(shellDenied("cd $SOMEWHERE && git stash"), true, "an unknown folder blocks");
+});
+
+test("a patch applied with git counts its files", () => {
+  git("init", "-q", "-b", "main");
+  commit("project/briefs/a.md", "docs: brief");
+  fs.writeFileSync(path.join(root, "project", "briefs", "a.md"), "x\ny\n");
+  const diff = spawnSync("git", ["diff"], { cwd: root, encoding: "utf8" }).stdout;
+  git("checkout", "--", "project/briefs/a.md");
+  fs.writeFileSync(path.join(root, "change.patch"), diff);
+  assert.equal(shellDenied("git apply change.patch"), true);
+  assert.equal(shellDenied("git apply --check change.patch"), false);
+  assert.equal(shellDenied("git apply < change.patch"), true, "a patch from the input cannot be read");
+});
+
 test("an unreadable command is blocked with a reason", () => {
   assert.equal(shellDenied("echo 'open"), true);
 });
