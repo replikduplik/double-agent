@@ -73,6 +73,16 @@ test("the idea prefix switches the role, and the guard follows it", () => {
   assert.equal(decide("apply_patch", add("src/app.js")), "allow");
 });
 
+test("a broken role file lets the message through with a warning", () => {
+  say("idea: start");
+  const roles = path.join(home, "double-agent", "roles");
+  fs.writeFileSync(path.join(roles, fs.readdirSync(roles)[0]), "admin");
+  const r = run("prompt.js", { hook_event_name: "UserPromptSubmit", prompt: "build: go" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /could not read or change this session's role \(unknown role: admin\)/);
+  assert.equal(decide("apply_patch", add("src/a.js")), "block");
+});
+
 test("the answer to a question switches the role", () => {
   say("idea: x");
   assert.match(say("1\\. Switch to build\n"), /switched to the build agent[\s\S]*with their answer/);

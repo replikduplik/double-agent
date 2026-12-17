@@ -105,6 +105,16 @@ test("a prefix at the start of the message switches the role", () => {
   assert.equal(denied("src/app.js"), true);
 });
 
+test("a broken role file lets the message through with a warning", () => {
+  setRole("idea");
+  fs.writeFileSync(path.join(data, "roles", "s1"), "admin");
+  const out = JSON.parse(say("idea: next"));
+  assert.match(out.systemMessage, /role could not be read or changed \(unknown role: admin\)/);
+  assert.match(out.hookSpecificOutput.additionalContext, /Tell the user before anything else/);
+  // The guard still refuses to write while the role is unknown.
+  assert.notEqual(run("guard-area.js", { tool_input: { file_path: "src/a.js" } }).status, 0);
+});
+
 test("talking about the roles does not switch them", () => {
   for (const prompt of [
     "idea agent cannot write, why?",

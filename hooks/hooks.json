@@ -9,7 +9,7 @@
     ],
     "UserPromptSubmit": [
       {
-        "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/role-from-prompt.js"], "onFailure": "block" }]
+        "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/role-from-prompt.js"] }]
       }
     ],
     "UserPromptExpansion": [
