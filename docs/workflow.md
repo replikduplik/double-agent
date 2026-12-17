@@ -54,6 +54,8 @@ sequenceDiagram
     end
 ```
 
+Between the two sessions the idea agent asks whether to build here (`Switch to build`) or in a new session. If you pick a new session and the agent has a tool that starts one, as in the Claude desktop app, it opens it itself in the same folder, asking it to build the brief; it shows up under this session and you can archive either when you are done. Otherwise you open it yourself.
+
 ### What each step leaves behind
 
 | Step | Who | File | What changes |
@@ -131,6 +133,10 @@ Based on: [001](../decisions/001-soft-delete.md)
 ## Goal
 Deleted to-dos can be brought back, because people delete by mistake.
 
+## Where it touches
+To-dos are dropped in `removeTodo`; the tag filter reads the same list.
+Saved files from older versions must still load.
+
 ## Scope
 - `removeTodo` marks a to-do as `deleted`.
 - `restoreTodo` takes the mark away.
@@ -143,10 +149,26 @@ Deleted to-dos can be brought back, because people delete by mistake.
 - A removed to-do is still in the data, marked `deleted`.
 - It does not show up in the filter until it is restored.
 - The project's checks pass.
+
+## Later
+- A trash screen listing deleted to-dos (came up, not decided).
 ```
 - ◆ The "Based on" line comes first when the brief rests on a decision or an earlier brief, or answers a question. The same goes for decisions.
-- An "Open questions" section is added only if any are left.
+- "Where it touches" is read from the code: the parts the change reaches and their limits, without choosing how to build it.
+- "Later" holds ideas from the talk that were not decided, so they are not lost. The build agent leaves them alone. "Open questions" is added only if any are left.
 - It says what and why. How to do it is up to the build agent.
+- **Phases**, when a brief gives you more than one thing to use on its own. Scope and "Done when" move into each phase, and the build agent builds one phase at a time. Parts that share nothing get a brief each.
+
+```markdown
+## Phases
+### 1. Restore from the list
+After this: a deleted to-do can be brought back with undo.
+Done when: …
+### 2. Trash screen
+After this: you can see everything deleted and restore any of it.
+Why now: it needs the `deleted` mark from phase 1.
+Done when: …
+```
 
 ### `project/decisions/NNN-title.md`
 ```markdown
@@ -175,15 +197,46 @@ Last change: [Restorable delete](../briefs/2026-12-14-restorable-delete.md)
 - ◆ The first line is the title. The list that each new session gets is made from these titles.
 - Only what is true today: no history, no reasons, nothing planned.
 
-### `docs/plans/`, `docs/reports/`, `docs/questions/`
+### `docs/plans/YYYY-MM-DD-title.md`
 ```markdown
 Brief: [Restorable delete](../../project/briefs/2026-12-14-restorable-delete.md)
 
 # Restorable delete: plan
+
+## Approach
+The data layer gets a `deleted` mark instead of dropping the to-do; the
+filter reads the mark. The API stays the same, so no caller changes.
+
+## Not changing
+- The storage format: `deleted` is an optional field, old files still load.
+- No new dependency.
+
+## Decisions
+- A `deleted` flag, not a separate trash list: one place to read, and
+  restoring is one field. Rejected: a trash list, which would need moving
+  to-dos between two lists.
+
+## Steps
+1. `removeTodo` sets the mark. Files: `src/todos.js`, `tests/todos.test.js`.
+   Check: `npm test`, the new "removed to-do stays marked" test passes.
+2. `restoreTodo` clears it. Files: same. Check: `npm test`, 2 new tests pass.
+3. The tag filter skips marked to-dos. Files: `src/filter.js`,
+   `tests/filter.test.js`. Check: `npm test`, all tests pass.
+
+## Risks
+- Saved files from older versions are not tested by hand.
+```
+- ◆ The first line links to the brief, if there is one.
+- Each step names its files and a check with the result you expect, and gets its own commit. No code blocks: the plan is for you to approve.
+- Every line of the brief's "Done when" points to a step. Here: the mark is step 1, the filter step 3, the checks every step.
+- "Decisions" is left out when there is no real alternative.
+
+### `docs/reports/`, `docs/questions/`
+```markdown
+Brief: [Restorable delete](../../project/briefs/2026-12-14-restorable-delete.md)
 …
 ```
 - ◆ The first line links to the brief, if there is one. The rest is free.
-- **Plan:** the steps, before a large task starts.
 - **Report:** only for a deviation from the brief, something unverified or an approach that failed.
 - **Question:** what has to be decided, the options and what depends on it. It does not say whether it is still open; only `status.md` does.
 
