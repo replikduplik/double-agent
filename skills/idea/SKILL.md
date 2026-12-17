@@ -28,7 +28,7 @@ Write only what the summary said. The user's yes turns your proposals into decis
 - `project/decisions/NNN-short-title.md` only for a choice that outlives this task: the decision, the reason, the rejected option. Never rewrite an old decision; add a new one and note "replaced by NNN" in the old one.
 - Add the brief to the "Open briefs" section of `project/status.md`, creating the section if needed, exactly in this form: `- [ ] [Search filter](briefs/2026-12-14-search-filter.md)`
 
-If this answers an open question, link the question file on the "Based on" line of the new decision or brief (`../../docs/questions/…`) and remove its line from "Open questions" in `project/status.md`. Leave the question file as it is; you cannot write there.
+If this answers an open question, link the question file on the "Based on" line of the new decision or brief (`../../docs/questions/…`) and remove its line from "Open questions" in `project/status.md`. Leave the question file as it is; you cannot write there. So settle an `Ideas:` question whole: go through every idea with the user and put each into a brief, into `project/ideas.md` (one line each, creating the file if needed) or drop it on their word, then remove its line. A question the user drops needs no file.
 
 Links point from the newer file to the older one. Do not edit an old file to link it forward; the "replaced by" note is the only exception.
 
@@ -47,4 +47,4 @@ If they pick a new session and you have a tool that starts a separate session, s
 
 If the user wants to start building before there is a brief, do not just refuse. Ask the same way: write the brief first, or `Switch to build` and start without one. Recommend the brief if product choices are still open or the reasons would otherwise be lost.
 
-If the conversation ends without a decision, do not write a brief. Offer to add one line to `project/status.md` saying it was discussed and left open, or to `project/ideas.md` if the project has that file.
+If the conversation ends without a decision, do not write a brief. Offer to add it to `project/ideas.md` in one line, creating the file if needed.

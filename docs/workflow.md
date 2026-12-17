@@ -85,6 +85,12 @@ flowchart LR
 
 Like open briefs, open questions are listed in `status.md`, so they are not forgotten. The question file itself stays as it is; the decision or brief that answers it links back to it. If you answer directly in a build session, the build agent removes the line.
 
+### Ideas that come up while building
+
+When you brainstorm with the build agent, or a review it did turns up product ideas, it names each in one line and offers the idea agent. If you say "not now, keep them", it writes them at once to one file for the conversation, such as `docs/questions/2026-12-16-ideas-review.md`, and adds a line titled `Ideas: review` to "Open questions". If you drop them, nothing is written.
+
+The idea agent cannot change that file, so it settles it whole: with you, each idea goes into a brief, into `project/ideas.md` for some day, or is dropped. Then the line leaves `status.md`. The open line is announced in every session until then; `project/ideas.md` is announced nowhere and read only when you ask. A question you drop needs no decision file.
+
 ## Which file goes where
 
 | You want to record | File | Written by | Changed later? |
@@ -94,7 +100,8 @@ Like open briefs, open questions are listed in `status.md`, so they are not forg
 | A rule that outlives one task | `project/decisions/001-soft-delete.md` | idea | Never rewritten, only marked "replaced by NNN" |
 | How the product works today | `project/wiki/deleting.md` | build; idea only to correct it | Together with the code |
 | How the product is built: lasting technical choices and rules | `CLAUDE.md`, "Technical foundation"; `docs/architecture.md` once it outgrows 15 lines | build, after asking you | Together with the code |
-| An idea that is not decided | `project/ideas.md`, if the project keeps one | idea | Freely |
+| An idea kept for some day | `project/ideas.md` | idea | Freely; nothing announces it |
+| Ideas raised in a build session | `docs/questions/2026-12-16-ideas-review.md` | build | No; the idea agent settles all of them at once |
 | How a large task will be done | `docs/plans/2026-12-14-restorable-delete.md` | build | While the task is open |
 | A topic waiting for your decision | `docs/questions/2026-12-15-title.md` | build | No; `status.md` tracks whether it is open |
 | What git cannot show | `docs/reports/2026-12-14-restorable-delete.md` | build | No |
