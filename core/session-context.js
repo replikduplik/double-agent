@@ -102,7 +102,8 @@ function sessionContext({ root, source, sessionId, store }) {
   }
 
   function uncommittedFiles() {
-    return git("-c", "core.quotePath=false", "status", "--porcelain")
+    // Only the project's own files, also when it is a subfolder of a repository.
+    return git("-c", "core.quotePath=false", "status", "--porcelain", "--", ".")
       .split("\n")
       .filter(Boolean)
       .map((line) => line.trim().replace(/^\S+\s+/, ""));

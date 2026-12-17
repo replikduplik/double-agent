@@ -27,11 +27,12 @@ function forgetsWiki(command, root, cwd) {
   const stagesMore = calls.some(
     ({ name, args }) => name === "add" || (name === "commit" && args.some((arg) => /^(-[a-z]*a[a-z]*|--all)$/.test(arg))),
   );
-  const staged = git(root, "diff", "--cached", "--name-only");
-  const files = stagesMore ? [...staged, ...git(root, "diff", "--name-only"), ...git(root, "ls-files", "--others", "--exclude-standard")] : staged;
-  // `git commit -- todo.js` commits the named files as they are, staged or not.
-  const named = calls.filter((call) => call.name === "commit").flatMap((call) => commitPaths(call.args));
-  if (named.length > 0) files.push(...git(cwd, "diff", "--name-only", "--", ...named));
+  // Paths relative to the project, which may be a subfolder of the repository.
+  const staged = git(root, "diff", "--cached", "--name-only", "--relative");
+  const files = stagesMore ? [...staged, ...git(root, "diff", "--name-only", "--relative"), ...git(root, "ls-files", "--others", "--exclude-standard")] : staged;
+  // `git commit -- todo.js` commits the named files as they are, staged or not. They are named from cwd.
+  const named = calls.filter((call) => call.name === "commit").flatMap((call) => commitPaths(call.args)).map((file) => path.relative(fs.realpathSync(root), path.resolve(fs.realpathSync(cwd), file)));
+  if (named.length > 0) files.push(...git(root, "diff", "--name-only", "--relative", "--", ...named));
   const isCode = (file) => !/^(project|docs)\//.test(file) && !file.endsWith(".md");
   return files.some(isCode) && !files.some((file) => file.startsWith("project/wiki/"));
 }

@@ -448,6 +448,29 @@ test("a commit with a wiki page or without code is left alone", () => {
   assert.equal(reminded(COMMIT), false);
 });
 
+test("a project in a subfolder of the repository gets the same reminder", () => {
+  const top = path.dirname(root);
+  const inTop = (...args) => {
+    const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: top, encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+  };
+  inTop("init", "-q", "-b", "main");
+  inTop("add", "app");
+  inTop("commit", "-qm", "chore: start");
+  fs.mkdirSync(path.join(top, "other"));
+  fs.writeFileSync(path.join(top, "other", "x.js"), "x");
+  inTop("add", "other");
+  stage("project/wiki/search.md");
+  stage("src/a.js");
+  assert.equal(reminded(COMMIT), false);
+  // A commit that names its file, run from a folder inside the project.
+  fs.writeFileSync(path.join(root, "src", "a.js"), "y");
+  const r = run("wiki-reminder.js", { tool_name: "Bash", tool_input: { command: COMMIT.replace(" -F -", " -F - -- a.js") }, cwd: path.join(root, "src") });
+  assert.equal(r.stdout, "");
+  // Only the project's own files are uncommitted ones; other/x.js is outside it.
+  assert.doesNotMatch(start().hookSpecificOutput.additionalContext, /other\/x\.js/);
+});
+
 test("files that the command itself adds count too", () => {
   git("init", "-q", "-b", "main");
   commit("project/status.md", "chore: start");

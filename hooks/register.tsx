@@ -111,10 +111,10 @@ async function save($: EngineInterface, role: Standing['role']): Promise<void> {
   await $.prompt.submit({ text: SAVE_PROMPT, consent: 'Pressed "Save progress"' })
 }
 
-// 0 outside a git repository.
+// 0 outside a git repository. Only the project's own files, also in a subfolder of a repository.
 async function countUncommitted($: EngineInterface, cwd: string): Promise<number> {
   try {
-    const { exitCode, stdout } = await $.process.run(['git', 'status', '--porcelain'], { cwd })
+    const { exitCode, stdout } = await $.process.run(['git', 'status', '--porcelain', '--', '.'], { cwd })
     return exitCode === 0 ? stdout.split('\n').filter(Boolean).length : 0
   } catch {
     return 0
