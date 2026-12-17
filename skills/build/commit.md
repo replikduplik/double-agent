@@ -2,7 +2,7 @@
 
 ## Status
 `project/status.md` describes only the present: no history and no list of finished work, because commits and briefs already hold that. Keep it within 30 lines and bring it up to date in the same commit.
-- When the user accepts the whole brief, remove its line from "Open briefs". Include the brief and any new decision file in the commit: you may not edit them, but they belong to the same change.
+- When the user accepts the whole brief, remove its line from "Open briefs". The idea agent usually commits the brief and its decisions; if one is still uncommitted, include it: you may not edit them, but they belong to the same change.
 - If you commit before that, for a phase or part of the work, keep the line and say what exists now, what is still missing or untested, and for a brief with phases which phase is next. A new session relies on it.
 - End the commit message with a line naming the brief, such as `Brief: 2026-12-14-search-filter`, so the reason can be found from the code later.
 

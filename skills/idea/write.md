@@ -19,7 +19,10 @@ Have every brief checked, whatever its size; work too small for this check needs
 
 Answer what this conversation or the project already settles in the brief. Leave how to build it to the build agent. Ask the user the rest in one message, with your proposal for each, then update the brief. Do this check once.
 
+## Commit
+After the check, or right after writing when there is no brief, commit the files you wrote, unless the user said not to. Stage only those files, by path, and commit them alone, in the project's commit style, such as `docs: brief for search filter`. A committed brief is safe from a stash or a clean-up and can be seen from every worktree. If one of the files also holds changes that are not yours, such as other lines in `project/status.md`, say so and ask first. Skip this if the project is not a git repository or git ignores `project/`.
+
 ## Hand over
 When the brief is ready, ask the user how to go on, with your question tool if you have one: build it here, or in a new session, which will announce the brief. Recommend building here for a small task and a new session for a large one, because it starts without this conversation. Label the option to build here exactly `Switch to build`, in English: when the user picks it, the role changes by itself and you get the build agent's instructions. Without the tool, they press "Switch to build" above the prompt or start a message with `build:`. Only their choice switches the role.
 
-If they pick a new session and you have a tool that starts a separate session, start it yourself: in this same folder, not a separate worktree, because the brief is not committed yet, with a first message that asks to build the brief and names its path. It starts as the build agent. Without such a tool, tell them to open one in this project.
+If they pick a new session and you have a tool that starts a separate session, start it yourself: in this same folder, or in a separate worktree only if the user asks for one and the brief is committed, since a worktree sees only committed files; with a first message that asks to build the brief and names its path. It starts as the build agent. Without such a tool, tell them to open one in this project.

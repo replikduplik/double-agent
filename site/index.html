@@ -102,11 +102,11 @@ const S=[
 {r:0,k:'Explore',w:'A picture, then a choice',t:'Explore: just say what you want',n:'The build agent offers a choice. Switch to idea: it opens with a picture instead of an interview, then recommends how long deleted tasks stay recoverable.',
  m:[['you','Deleted to-dos should be recoverable'],['c','Good to have. Shall we talk it through first, or should I just build a simple version?'],['you','Switch to idea'],['c','I picture you clearing your list on Friday. On Monday, you realise you still need one of those tasks. You open Trash and restore it. Is that close?'],['you','Exactly.'],['c','I’d recommend keeping deleted tasks until you restore them, so nothing is lost unexpectedly. Would you prefer that or automatic deletion after 30 days?']],f:{},d:['Nothing is written before you say yes.','']},
 {r:0,k:'Wrap up',w:'What is in, what is out',t:'Wrap up: see the decision before it is written',n:'The summary keeps your decisions apart from Claude’s own proposals, and says what is left out. If you decided more than one thing, it proposes phases, each usable on its own. Ideas left undecided go under Later.',
- m:[['you','Keep them until I restore them. Wrap up.'],['c','You decided: nothing is deleted for good. I propose leaving out: emptying a trash folder. Shall I write the brief?']],f:{},d:['Still nothing written. Your yes is the gate.','']},
+ m:[['you','Keep them until I restore them. Wrap up.'],['c','You decided: nothing is deleted for good. I propose leaving out: emptying a trash folder. Shall I write and commit the brief?']],f:{},d:['Still nothing written. Your yes is the gate.','']},
 {r:0,k:'Write',w:'Brief and decision',t:'Write: the outcome becomes files',n:'The brief describes this task. The decision holds a rule that later features follow too.',
  m:[['you','Yes.'],['c','Written: one decision and one brief. The brief is now listed as open.']],f:{dec:'new',brief:'new',status:'chg'},d:['The brief, shortened',brief]},
-{r:0,k:'Check',w:'A fresh pair of eyes',t:'Check: someone who missed the talk reads it',n:'A helper agent that has not seen your conversation asks what it would need to know before building.',
- m:[['c','One gap found: should the tag filter show deleted to-dos? I suggest hiding them.'],['you','Yes, hide them.']],f:{brief:'chg'},d:['Added to the brief',`## Scope
+{r:0,k:'Check',w:'A fresh pair of eyes',t:'Check: someone who missed the talk reads it',n:'A helper agent that has not seen your conversation asks what it would need to know before building. Then the brief and the decision are committed on their own, so any session can find them.',
+ m:[['c','One gap found: should the tag filter show deleted to-dos? I suggest hiding them.'],['you','Yes, hide them.'],['c','Added and committed: the decision, the brief and its line in the status page.']],f:{brief:'com',dec:'com',status:'com'},d:['Added to the brief',`## Scope
 + The tag filter hides deleted to-dos.
 
 ## Done when
@@ -121,8 +121,8 @@ const S=[
 }`]},
 {r:1,k:'You try it',w:'Only you can accept',t:'You try it: finished means accepted',n:'If something is off, say so and it goes back to building. Nothing is closed until you are happy.',
  m:[['you','Tried it, works. Commit.']],f:{},d:['The brief stays open until you accept the work.',open]},
-{r:1,k:'Close',w:'One commit holds it all',t:'Close: code and reason travel together',n:'The brief leaves the open list. Code, brief, decision and status page go into the same commit, with a wiki page that says how deleting works now.',
- m:[['c','Committed. No open briefs left.']],f:{status:'chg',brief:'com',dec:'com',wiki:'new',src:'com',test:'com'},d:['The commit message',`feat: restorable delete of to-dos
+{r:1,k:'Close',w:'The commit names its brief',t:'Close: code and reason stay linked',n:'The brief leaves the open list. Code, tests, the status page and a wiki page that says how deleting works now go into one commit whose last line names the brief.',
+ m:[['c','Committed. No open briefs left.']],f:{status:'com',wiki:'new',src:'com',test:'com'},d:['The commit message',`feat: restorable delete of to-dos
 
 removeTodo marks a to-do as deleted instead
 of dropping it, and restoreTodo undoes that.

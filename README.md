@@ -23,7 +23,7 @@ You    idea: I want to restore deleted tasks.
 Agent  Should a deleted task ever disappear for good?
 You    No. Keep it in Trash until I restore it. Wrap up.
 Agent  Restore from Trash. No automatic cleanup.
-       Shall I write the brief?
+       Shall I write and commit the brief?
 You    Yes.
 ```
 

@@ -305,6 +305,9 @@ test("the idea role writes only under project/ from the shell too", () => {
     "cat src/a.js 2>/dev/null",
     "git log --oneline -5",
     "cd project && echo 1 > briefs.md",
+    // The idea agent commits the files it wrote.
+    "git add project/briefs/2026-12-17-a.md project/status.md",
+    "git commit -m 'docs: brief for a'",
   ]) {
     assert.equal(shellDenied(command), false, command);
   }

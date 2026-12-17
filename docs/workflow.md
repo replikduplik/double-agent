@@ -24,7 +24,7 @@ sequenceDiagram
         Idea->>You: one question, two options at most
         You->>Idea: answer
     end
-    Idea->>You: summary, then "write the brief?"
+    Idea->>You: summary, then "write and commit the brief?"
     You->>Idea: yes
     Idea->>Project: writes decisions/001-soft-delete.md
     Idea->>Project: writes briefs/2026-12-14-restorable-delete.md
@@ -34,6 +34,7 @@ sequenceDiagram
         Idea->>You: question with a proposal
         You->>Idea: answer, the brief is updated
     end
+    Idea->>Git: commits the decision, the brief and status.md
     end
 
     rect rgba(130, 130, 130, 0.12)
@@ -50,7 +51,7 @@ sequenceDiagram
     You->>Build: tried it, works. commit
     Build->>Project: removes the brief from "Open briefs"
     Build->>Project: updates wiki/deleting.md if behaviour changed
-    Build->>Git: one commit: code, brief, decision, status.md, wiki
+    Build->>Git: one commit: code, status.md, wiki, naming the brief
     end
 ```
 
@@ -65,12 +66,13 @@ Between the two sessions the idea agent asks whether to build here (`Switch to b
 | 8 Brief | Idea | `project/briefs/YYYY-MM-DD-title.md` | New file |
 | 9 List it | Idea | `project/status.md` | One new line under "Open briefs" |
 | 10–12 Check | Subagent | the brief | It reads only; the idea agent closes any gaps |
-| 13 Announce | Hook | none | Reads `status.md`, writes nothing |
-| 16–17 Plan | Build | `docs/plans/YYYY-MM-DD-title.md` | New file, only for a large task |
-| 18 Build | Build | `src/`, tests | The work itself |
-| 21 Close | Build | `project/status.md` | The line leaves "Open briefs"; the rest is brought up to date |
-| 22 Describe | Build | `project/wiki/topic.md` | How the topic works now; only if behaviour changed |
-| 23 Commit | Build | git | Everything above in one commit. If the wiki page was forgotten, a hook stops the commit once |
+| 13 Commit | Idea | git | The decision, the brief and the status line in a commit of their own, so every session and worktree can see them |
+| 14 Announce | Hook | none | Reads `status.md`, writes nothing |
+| 17–18 Plan | Build | `docs/plans/YYYY-MM-DD-title.md` | New file, only for a large task |
+| 19 Build | Build | `src/`, tests | The work itself |
+| 22 Close | Build | `project/status.md` | The line leaves "Open briefs"; the rest is brought up to date |
+| 23 Describe | Build | `project/wiki/topic.md` | How the topic works now; only if behaviour changed |
+| 24 Commit | Build | git | Everything above in one commit; a brief or decision still uncommitted goes in too. If the wiki page was forgotten, a hook stops the commit once |
 
 ### When something is unclear while building
 
