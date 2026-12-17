@@ -3,6 +3,7 @@
 ## Status
 `project/status.md` describes only the present: no history and no list of finished work, because commits and briefs already hold that. Keep it within 30 lines and bring it up to date in the same commit.
 - When the user accepts the whole brief, remove its line from "Open briefs". The idea agent usually commits the brief and its decisions; if one is still uncommitted, include it: you may not edit them, but they belong to the same change.
+- If the user accepts the work but some "Done when" lines can only be checked later, such as on a real device or with a key you do not have, the brief still closes. Move those lines under "## Waiting to be tested" in `status.md`, creating the section if needed, one line each with a link to its brief: `- [Search filter](briefs/2026-12-14-search-filter.md): works offline on a phone`. Remove a line once the user has checked it. If the check fails, that is a bug to fix, not a reason to reopen the brief.
 - If you commit before that, for a phase or part of the work, keep the line and say what exists now, what is still missing or untested, and for a brief with phases which phase is next. A new session relies on it.
 - End the commit message with a line naming the brief, such as `Brief: 2026-12-14-search-filter`, so the reason can be found from the code later.
 

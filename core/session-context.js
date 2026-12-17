@@ -40,6 +40,13 @@ function sessionContext({ root, source, sessionId, store }) {
     notices.push(`${items.length} open ${kind}(s): ${items.map(({ title }) => title).join(", ")}`);
   }
 
+  // Checks of accepted work that need a device, a key or a real user: only their number.
+  const waiting = section(status, "Waiting to be tested").split("\n").filter((line) => /^\s*- /.test(line)).length;
+  if (waiting > 0) {
+    context.push(`${waiting} check(s) of accepted work are waiting to be tested; they are listed in project/status.md. Remove a line once the user has checked it.`);
+    notices.push(`${waiting} check(s) waiting to be tested`);
+  }
+
   const pages = wikiPages();
   if (pages.length > 0) context.push(`Wiki pages, how the product works today:\n${pages.join("\n")}`);
 
@@ -83,7 +90,12 @@ function sessionContext({ root, source, sessionId, store }) {
 
   // What the "Save progress" button above the prompt had written down (register.tsx).
   function inProgress(status) {
-    return (/^## In progress[ \t]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(status)?.[1] ?? "").trim();
+    return section(status, "In progress");
+  }
+
+  // The text under "## name", up to the next heading of that level.
+  function section(status, name) {
+    return (new RegExp(`^## ${name}[ \\t]*\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, "m").exec(status)?.[1] ?? "").trim();
   }
 
   function uncommittedFiles() {
