@@ -24,3 +24,4 @@ node_modules/
 !/docs/workflow.md
 /CLAUDE.md
 /AGENTS.md
+/evals/
