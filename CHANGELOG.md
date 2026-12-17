@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 · 17 December 2026
+
+- **Brainstorming goes to the idea agent.** When you ask the build agent for ideas or a review turns some up, it names each in one line and offers to switch, instead of designing them in build.
+- **Briefs in phases.** A brief can hold phases, each usable on its own with its own "Done when". It also says where the change touches the code and keeps undecided ideas under "Later". The build agent builds one phase at a time.
+- **Plans with a fixed shape.** Approach, what does not change, decisions, steps and risks. Each step names its files and the check that proves it, and every "Done when" line points to a step.
+- **The build session opens itself.** In the Claude desktop app, picking a new session after the brief makes the idea agent open it in the same folder.
+
 ## 0.1.0 · 16 December 2026
 
 The first release.

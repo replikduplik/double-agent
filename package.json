@@ -1,6 +1,6 @@
 {
   "name": "double-agent",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Run a project with two roles in one folder, in Claude Code or Codex: an idea agent that decides and a build agent that codes.",
   "license": "MIT",
