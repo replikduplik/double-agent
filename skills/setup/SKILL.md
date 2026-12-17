@@ -97,7 +97,7 @@ List every document: Markdown and text files, tracked or not, without dependenci
 | Recorded decisions, product and technical | `project/decisions/NNN-short-title.md`, one file each. Keep the number, the date and the wording, because code and commits may refer to them. Add nothing to them; if the code has moved on, say so in your report |
 | What the project is, where it stands | `project/status.md`, only the present |
 | Work that is clearly next | A brief in `project/briefs/`, only for what the user picks. Offer the next few, not the whole roadmap |
-| Checks and trials still waiting for someone | One brief together, with the checks under "Done when" |
+| Checks of finished work still waiting for someone, such as on a device | "Waiting to be tested" in `project/status.md`, one line each, with a link to its brief if there is one. Checks of work not done yet go under that work's "Done when" |
 | A choice waiting for the user | `docs/questions/`, one file each, with a line in `status.md` |
 | Later phases and ideas, not decided | `project/ideas.md`, in the wording they have |
 | How the product works today | `project/wiki/`, one page for each main topic a user would name, usually 3 to 8, in the form the build agent uses: `# Title`, a few short lines, no history or reasons. Write only what you confirmed in the code |
@@ -107,7 +107,7 @@ List every document: Markdown and text files, tracked or not, without dependenci
 | Finished work | Nowhere; git has it |
 
 Names and forms, because the scripts and later sessions rely on them:
-- Briefs, questions and plans start with today's date: `2026-12-14-search-filter.md`. A brief has the sections Goal, Scope, Out of scope, Done when and, if any are left, Open questions, without implementation steps. Technical design that was already worked out for it goes to `docs/plans/` and starts with a link to the brief.
+- Briefs, questions and plans start with today's date: `2026-12-14-search-filter.md`. A brief has the sections Goal, Where it touches (the parts of the code it reaches and their limits, read from the code), Scope, Out of scope, Done when, Later (undecided ideas, only if any) and Open questions (only if any are left), without implementation steps. When it holds more than one thing to use on its own, Scope and Done when move into a `## Phases` section: one `### 1. Title` per phase, with "After this:", "Why now:" from phase 2 on, and its own "Done when". Technical design that was already worked out for it goes to `docs/plans/` and starts with a link to the brief.
 - Open work in `project/status.md` must look exactly like this, or new sessions do not announce it: `- [ ] [Search filter](briefs/2026-12-14-search-filter.md)` under "Open briefs" and `- [ ] [Trash size limit](../docs/questions/2026-12-15-trash-size-limit.md)` under "Open questions".
 - Headings of these files stay in English; the rest is in the chosen language.
 
