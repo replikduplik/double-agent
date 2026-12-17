@@ -97,8 +97,8 @@ async function look($: EngineInterface): Promise<Standing | null> {
   const role = await readOr($, await roleFile($), 'build')
   return {
     role: role.startsWith('idea') ? 'idea' : 'build',
-    briefs: openItems(status, 'briefs/'),
-    questions: openItems(status, '../docs/questions/'),
+    briefs: openItems(status, 'project/briefs/'),
+    questions: openItems(status, 'docs/questions/'),
     uncommitted: await countUncommitted($, env.CLAUDE_PROJECT_DIR ?? '.'),
   }
 }
@@ -133,11 +133,21 @@ async function roleFile($: EngineInterface): Promise<string> {
   return `${env.CLAUDE_PLUGIN_DATA}/roles/${await $.session.id()}`
 }
 
-// The same lines session-start.js announces.
+// The same lines session-start.js announces: links are read from project/, so
+// ./briefs/a.md and ../docs/questions/q.md count as well.
 function openItems(status: string, folder: string): string[] {
   return [...status.matchAll(/^\s*- \[ \] \[([^\]]+)\]\(([^)\s]+\.md)\)/gm)]
-    .filter(([, , link]) => link?.startsWith(folder))
+    .filter(([, , link]) => fromProject(link ?? '').startsWith(folder))
     .map(([, title]) => title ?? '')
+}
+
+function fromProject(link: string): string {
+  const parts: string[] = []
+  for (const part of `project/${link}`.split('/')) {
+    if (part === '..') parts.pop()
+    else if (part !== '.' && part !== '') parts.push(part)
+  }
+  return parts.join('/')
 }
 
 async function readOr<T>($: EngineInterface, file: string, missing: T): Promise<string | T> {

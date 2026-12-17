@@ -70,7 +70,7 @@ function roleStore({ dataDir, projectDir, dataDirName = "the data folder" }) {
     }
   }
 
-  return { dropOldFiles, readRecord, readRole, rolesDir: () => path.dirname(roleFile("any")),sessionFile, takeSavedRole, writeRole };
+  return { dropOldFiles, readRecord, readRole, rolesDir: () => path.dirname(roleFile("any")), sessionFile, takeSavedRole, writeRole };
 }
 
 module.exports = { ROLES, roleStore };

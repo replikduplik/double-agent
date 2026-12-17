@@ -3,18 +3,17 @@
 // If this fails, the message still goes through with a warning: the guard keeps enforcing the
 // areas, and a blocked prompt would leave the user unable even to ask for help.
 const fs = require("node:fs");
-const path = require("node:path");
 
 try {
   const { readRecord, writeRole } = require("./role-store.js");
   const { roleText } = require("../core/role-text.js");
   const { roleFromPrefix } = require("../core/role-switch.js");
+  const { usesLayout } = require("../core/guard.js");
 
   const input = JSON.parse(fs.readFileSync(0, "utf8"));
   const { role: prefixRole, word } = roleFromPrefix(input.prompt) ?? {};
-  const usesLayout = fs.existsSync(path.join(process.env.CLAUDE_PROJECT_DIR, "project", "status.md"));
 
-  if (usesLayout) {
+  if (usesLayout(process.env.CLAUDE_PROJECT_DIR)) {
     const current = readRecord(input.session_id);
     const role = prefixRole ?? current.role;
     if (role !== current.role || current.isNew) {

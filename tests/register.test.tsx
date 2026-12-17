@@ -56,6 +56,16 @@ test('the row shows the role and what is open', async ($, on) => {
   await ui.unmount()
 })
 
+test('links written another way count the same as at session start', async ($, on) => {
+  const status = '## Open briefs\n- [ ] [Tags](./briefs/t.md)\n- [ ] [Trash limit](../project/../docs/questions/q.md)\n- [ ] [Elsewhere](../docs/plans/p.md)\n'
+  engine(on, { '/app/project/status.md': status })
+  await $.session.start(START)
+  const ui = await $.ui.mount(BAND)
+  const open = await ui.find({ type: 'Text', text: /open/ })
+  expect(open?.text.trim()).toBe('· open brief: Tags · open question: Trash limit')
+  await ui.unmount()
+})
+
 test('the button switches the role and back', async ($, on) => {
   const files: Record<string, string> = { '/app/project/status.md': STATUS }
   engine(on, files)

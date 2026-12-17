@@ -1,17 +1,16 @@
 // PostToolUse on AskUserQuestion: the user picked "Switch to idea" or "Switch to build" in a question.
 // The agent may only offer the switch. This hook makes it, and only for the answer the user gave.
 const fs = require("node:fs");
-const path = require("node:path");
+const { usesLayout } = require("../core/guard.js");
 const { readRole, writeRole } = require("./role-store.js");
 const { roleText } = require("../core/role-text.js");
 const { roleFromAnswer } = require("../core/role-switch.js");
 
 const input = JSON.parse(fs.readFileSync(0, "utf8"));
-const usesLayout = fs.existsSync(path.join(process.env.CLAUDE_PROJECT_DIR, "project", "status.md"));
 const answers = Object.values(input.tool_response?.answers ?? {});
 const role = answers.map(roleFromAnswer).find(Boolean);
 
-if (usesLayout && role && role !== readRole(input.session_id)) {
+if (usesLayout(process.env.CLAUDE_PROJECT_DIR) && role && role !== readRole(input.session_id)) {
   writeRole(input.session_id, role);
   console.log(
     JSON.stringify({
