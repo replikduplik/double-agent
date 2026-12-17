@@ -1,6 +1,6 @@
 {
   "name": "double-agent",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Run a project with two roles in one folder, in Claude Code or Codex: an idea agent that decides and a build agent that codes.",
   "author": {
     "name": "Çağdaş Şahin",

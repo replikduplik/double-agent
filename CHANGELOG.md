@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.2 · 17 December 2026
+
+- **Ideas kept for later.** When you tell the build agent "not now" about its ideas, it writes them down at once and every session reminds you, until the idea agent turns each into a brief, keeps it in `project/ideas.md` or drops it with you.
+- **The idea agent commits what it writes.** After you say yes, the brief and its decisions go into a commit of their own, so they are safe and visible from every worktree.
+- **Checks that wait for later.** A brief you accept closes even if some checks need a phone or a key you do not have yet. They move to "Waiting to be tested" on the status page, and a new session counts them.
+- **Where a brief stands.** A new session announces the note after a brief's link, such as "phase 1 done, phase 2 next".
+- **Checks before every commit.** The build agent runs the project's checks before it commits, also when you have already tried and accepted the work.
+- **A stronger guard.** `git stash`, `git clean`, `git reset --hard` and `git apply` can no longer sweep away a brief that is not committed. On Windows, a brief named with a Git Bash path such as `/c/Users/...` is guarded too.
+- **Install with npm.** `npx github:replikduplik/double-agent` works as well as the `pnpm dlx` line.
+- **Fixes.** The wiki reminder works in a project inside a subfolder of a repository, and only that project's files count as uncommitted. Setup writes briefs in the current form. If the role cannot be read, your message still goes through, with a warning. The row above the prompt counts open briefs the same way as session start.
+- **Shorter instructions.** The rules for plans, commits and writing a brief are read only when needed, so every session reads less.
+
 ## 0.1.1 · 17 December 2026
 
 - **Brainstorming goes to the idea agent.** When you ask the build agent for ideas or a review turns some up, it names each in one line and offers to switch, instead of designing them in build.

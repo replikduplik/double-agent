@@ -70,10 +70,14 @@ Start Claude Code in the project and type `/double-agent:setup`.
 
 ### Codex
 
-Requires pnpm and a Git repository.
+Requires a Git repository. Run one of these, with pnpm or with npm:
 
 ```bash
 pnpm dlx github:replikduplik/double-agent
+```
+
+```bash
+npx github:replikduplik/double-agent
 ```
 
 Choose Codex or both tools. When the installer opens Codex in the terminal, review the hooks and select **Trust all** if you approve. Quit Codex, then send this in a Codex chat in the project.

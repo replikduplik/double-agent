@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 Set up double-agent in the folder this session was started in, for Claude Code, Codex or both. Without old documents to bring along you write at most three files: `project/status.md`, `CLAUDE.md` and, only if the user wants it, `.gitignore`. The files for Codex are written by the plugin's `install.js`, which the user runs. Talk to the user in their language.
 
-The installer command is `node "<plugin>/install.js"`, where the plugin folder is two levels above this file. If that folder has no `install.js`, as in the project's copy under `.codex/double-agent/`, the command is `pnpm dlx github:replikduplik/double-agent`.
+The installer command is `node "<plugin>/install.js"`, where the plugin folder is two levels above this file. If that folder has no `install.js`, as in the project's copy under `.codex/double-agent/`, the command is `pnpm dlx github:replikduplik/double-agent`, or `npx github:replikduplik/double-agent` if the user has npm but not pnpm.
 
 ## 1. Look first, write nothing
 - If `project/status.md` already exists, the project is set up. If the user wants to add Codex or update its copy, do only "Run the installer" in step 3. Otherwise say so and stop.

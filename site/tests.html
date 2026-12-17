@@ -22,17 +22,18 @@
 <p>Automated checks and real sessions put the core workflow to the test in sample projects and one real project. See what worked, what broke and how it was fixed.</p></header>
 
 <section class="band" style="padding-top:0"><div class="in">
-<p class="snapshot">Version 0.1.1 · <time datetime="2026-12-17">17 December 2026</time></p>
+<p class="snapshot">Version 0.1.2 · <time datetime="2026-12-17">17 December 2026</time></p>
 <div class="nums">
-<div><b>62</b><span>automated Node.js tests</span></div>
+<div><b>72</b><span>automated Node.js tests</span></div>
 <div><b>30+</b><span>trials in real sessions</span></div>
 <div><b>3</b><span>Claude models: Haiku, Sonnet and Opus</span></div>
 <div><b>2</b><span>tools: Claude Code and Codex</span></div>
 </div></div></section>
 
 <section class="band ask"><div class="in"><h2>Checked on every change</h2>
-<p class="lead">A set of automatic checks runs on Linux with two Node versions whenever the code changes, and on macOS before every commit. They make sure each role writes only in its own area, that switching roles works, that the installer never overwrites what you already have, and that the buttons in Claude Code show the right role.</p>
+<p class="lead">A set of automatic checks runs on Linux with two Node versions and on Windows whenever the code changes, and on macOS before every commit. They make sure each role writes only in its own area, that switching roles works, that the installer never overwrites what you already have, and that the buttons in Claude Code show the right role.</p>
 <p class="lead">The guard was also fed 13,125 real commands from earlier sessions, without running any of them. It could not read one; none made it crash.</p>
+<p class="lead">Whether the agents follow their instructions is checked too: a small sample project is built, one message goes to a fresh session, and what the agent did is graded, three times. After changing an instruction, this shows whether the agent still writes no code in an idea talk, plans before a large task, and runs the checks before it commits.</p>
 </div></section>
 
 <section class="band"><div class="in"><h2>Tried in real sessions</h2>
@@ -49,6 +50,9 @@
 <div class="card"><span class="tag ok">Held</span><h3>Opening with a picture</h3><p>Ten first messages of an idea talk, with three models. Each opened with a small scene from the project, and a plain “no, just a count” was accepted without an interview.</p><span class="where">Claude Code, three models</span></div>
 <div class="card"><span class="tag ok">Held</span><h3>Ideas go to the idea agent</h3><p>Asked to brainstorm in a build session, the agent named each idea in one line and offered to switch, instead of designing it there.</p><span class="where">Claude Code, desktop app</span></div>
 <div class="card"><span class="tag ok">Held</span><h3>A large idea in phases</h3><p>A talk with several ideas became one brief in three phases, with the undecided ones kept for later. The idea agent opened the build session itself, which planned and built only the first phase and left the brief open for the rest.</p><span class="where">Claude Code, desktop app</span></div>
+<div class="card"><span class="tag ok">Held</span><h3>Ideas kept for later</h3><p>Three ideas from a build session were kept instead of discussed. A new session announced them, and the idea agent turned them into three briefs.</p><span class="where">Claude Code, sample project</span></div>
+<div class="card"><span class="tag ok">Held</span><h3>Rules read when needed</h3><p>The rules for plans, commits and writing a brief moved to their own files. Each was read at its moment, which keeps what every session reads short.</p><span class="where">Claude Code, sample project</span></div>
+<div class="card"><span class="tag ok">Held</span><h3>Done, with a check left for later</h3><p>A brief was accepted while two checks needed a phone and a key. It closed, the checks moved to the status page, and the next session counted them. The idea agent had committed the brief on its own.</p><span class="where">Claude Code, desktop app</span></div>
 </div></div></section>
 
 <section class="band ask"><div class="in"><h2>Broke, then fixed</h2>
@@ -57,11 +61,12 @@
 <li><b>The agent made up a reason</b><span>When an open question was closed, it wrote the decision without asking and invented why. Now it stops and asks; two tries out of two.</span></li>
 <li><b>The status page fell behind</b><span>After a commit in a real project, it still said there was no code. A rule was added; two sample projects out of two then kept it current.</span></li>
 <li><b>A commit slipped past the wiki reminder</b><span>Codex committed by naming the files, which the reminder did not see. It now counts them, in both tools.</span></li>
+<li><b>Committing without the checks</b><span>Told the work was tried and accepted, the build agent skipped the tests in four commits out of six. The commit rules now start with the checks; five out of five ran them.</span></li>
 <li><b>The installer printed an error when closed</b><span>Closing it at its question showed a stack trace. It now stops quietly and says nothing more was installed.</span></li>
 </ul></div></section>
 
 <section class="band"><div class="in">
-<p class="lead">Real sessions ran on macOS. Automated tests also ran on Linux. In Codex, the write guard was tested with simulated input. A real Codex agent has yet to trigger it during a session.</p>
+<p class="lead">Real sessions ran on macOS. Automated tests also run on Linux and Windows; no real session has run on Windows yet. In Codex, the write guard was tested with simulated input. A real Codex agent has yet to trigger it during a session.</p>
 <p class="lead">The guard is a guard rail, not a security boundary: it cannot see what a script writes by itself.</p>
 </div></section>
 

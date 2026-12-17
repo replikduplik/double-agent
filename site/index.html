@@ -99,7 +99,7 @@ const open=`## Open briefs
 - [ ] [Restorable delete](briefs/…-restorable-delete.md)`;
 // m: messages, f: file marks (new, chg, read), d: [caption, document]
 const S=[
-{r:0,k:'Explore',w:'A picture, then a choice',t:'Explore: just say what you want',n:'The build agent offers a choice. Switch to idea: it opens with a picture instead of an interview, then recommends how long deleted tasks stay recoverable.',
+{r:0,k:'Explore',w:'A picture, then a choice',t:'Explore: just say what you want',n:'The build agent offers a choice. Switch to idea: it opens with a picture instead of an interview, then recommends how long deleted tasks stay recoverable. Not now? Ideas you keep wait on the status page until the idea agent settles them.',
  m:[['you','Deleted to-dos should be recoverable'],['c','Good to have. Shall we talk it through first, or should I just build a simple version?'],['you','Switch to idea'],['c','I picture you clearing your list on Friday. On Monday, you realise you still need one of those tasks. You open Trash and restore it. Is that close?'],['you','Exactly.'],['c','I’d recommend keeping deleted tasks until you restore them, so nothing is lost unexpectedly. Would you prefer that or automatic deletion after 30 days?']],f:{},d:['Nothing is written before you say yes.','']},
 {r:0,k:'Wrap up',w:'What is in, what is out',t:'Wrap up: see the decision before it is written',n:'The summary keeps your decisions apart from Claude’s own proposals, and says what is left out. If you decided more than one thing, it proposes phases, each usable on its own. Ideas left undecided go under Later.',
  m:[['you','Keep them until I restore them. Wrap up.'],['c','You decided: nothing is deleted for good. I propose leaving out: emptying a trash folder. Shall I write and commit the brief?']],f:{},d:['Still nothing written. Your yes is the gate.','']},
@@ -168,7 +168,7 @@ const who=r=>{$('who').className='band '+(r?'b':'i');$('wi').setAttribute('aria-
  $('perm').innerHTML=P.map(p=>`<div class="${p[2+r]?'':'no'}"><code>${p[0]}</code><b>${p[2+r]?'writes':'reads only'}</b><span>${p[1]}</span></div>`).join('')};
 $('wi').onclick=()=>who(0);$('wb').onclick=()=>who(1);
 const CS=[[['Install the plugin for this project, in its terminal','claude plugin install double-agent --marketplace replikduplik/double-agent --scope project'],['Start Claude Code there and set up the project, once','/double-agent:setup'],['Say what you want','Deleted to-dos should be recoverable']],
- [['Run in your project’s terminal and choose Codex','pnpm dlx github:replikduplik/double-agent'],['In the terminal, review the hooks and select Trust all if you approve. Quit Codex, then send this in a Codex chat','Follow .codex/double-agent/skills/setup/SKILL.md'],['Say what you want','idea: deleted to-dos should be recoverable']]];
+ [['Run in your project’s terminal and choose Codex. Without pnpm: npx github:replikduplik/double-agent','pnpm dlx github:replikduplik/double-agent'],['In the terminal, review the hooks and select Trust all if you approve. Quit Codex, then send this in a Codex chat','Follow .codex/double-agent/skills/setup/SKILL.md'],['Say what you want','idea: deleted to-dos should be recoverable']]];
 let C=CS[0];
 const tool=t=>{C=CS[t];$('tc').setAttribute('aria-pressed',!t);$('tx').setAttribute('aria-pressed',!!t);
  $('cmd').innerHTML=C.map((c,i)=>`<div><h3>${c[0]}</h3><div class="row"><pre>${esc(c[1])}</pre><button class="copy" id="copy${i}" data-i="${i}">Copy</button></div></div>`).join('')};

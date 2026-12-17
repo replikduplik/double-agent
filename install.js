@@ -2,14 +2,16 @@
 // Installs double-agent into the project in the current folder, for Claude Code, Codex or both.
 // The user runs it in their own terminal: it asks which tools, so an agent cannot pick for them,
 // and it updates the Codex copy, which the guard does not let an agent change.
-// Usage, in the project: pnpm dlx github:replikduplik/double-agent (or node /path/to/double-agent/install.js)
+// Usage, in the project: pnpm dlx github:replikduplik/double-agent, npx github:replikduplik/double-agent
+// or node /path/to/double-agent/install.js
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const readline = require("node:readline/promises");
 
 const PLUGIN_DIR = __dirname;
-const DLX = "pnpm dlx github:replikduplik/double-agent";
+// Named the way it was started, so "run this again" can be copied as it is.
+const DLX = `${(process.env.npm_config_user_agent ?? "").startsWith("npm/") ? "npx" : "pnpm dlx"} github:replikduplik/double-agent`;
 // Run through pnpm dlx or npx, this file sits in a package cache that is deleted later.
 const FROM_PACKAGE = PLUGIN_DIR.split(path.sep).includes("node_modules");
 const SELF = FROM_PACKAGE ? DLX : `node "${path.join(PLUGIN_DIR, "install.js")}"`;
