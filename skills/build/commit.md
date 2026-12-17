@@ -1,5 +1,8 @@
 # Before every commit
 
+## Checks
+Run the project's checks after your last change and read the output, even when the user has tried the work and accepted it: their trial does not show what the checks cover. If one fails, fix it or tell the user before you commit. Say the result in your report, such as "12 tests pass".
+
 ## Status
 `project/status.md` describes only the present: no history and no list of finished work, because commits and briefs already hold that. Keep it within 30 lines and bring it up to date in the same commit.
 - When the user accepts the whole brief, remove its line from "Open briefs". The idea agent usually commits the brief and its decisions; if one is still uncommitted, include it: you may not edit them, but they belong to the same change.
