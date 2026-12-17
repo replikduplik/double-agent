@@ -120,7 +120,7 @@ const S=[
   return todos.map((t) =>
     t.id === id ? { ...t, deleted: true } : t);
 }`]},
-{r:1,k:'You try it',w:'Only you can accept',t:'You try it: finished means accepted',n:'If something is off, say so and it goes back to building. Nothing is closed until you are happy. A check that needs a phone or a key you do not have yet can wait in the status page, so the brief still closes.',
+{r:1,k:'You try it',w:'Only you can accept',t:'You try it: finished means accepted',n:'If something is off, say so and it goes back to building. The brief stays open with a note that it awaits your acceptance, even when all tests pass. A check that needs a phone or a key you do not have yet can wait in the status page, so the brief still closes.',
  m:[['you','Tried it, works. Commit.']],f:{},d:['The brief stays open until you accept the work.',open]},
 {r:1,k:'Close',w:'The commit names its brief',t:'Close: code and reason stay linked',n:'The brief leaves the open list. Code, tests, the status page and a wiki page that says how deleting works now go into one commit whose last line names the brief.',
  m:[['c','Committed. No open briefs left.']],f:{status:'com',wiki:'new',src:'com',test:'com'},d:['The commit message',`feat: restorable delete of to-dos

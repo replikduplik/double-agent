@@ -37,6 +37,8 @@ Agent  Deleted tasks now appear in Trash. Restore puts them back
 You    Tried it. Works. Commit.
 ```
 
+Until you accept the work, the brief stays open. A new session can see that it is waiting for your review, even if all tests passed.
+
 ## How it works
 
 Both roles can read the whole project. The plugin checks where each role writes.

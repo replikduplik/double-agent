@@ -76,7 +76,7 @@ In Codex, the agent waits for your choice. A reply can arrive while the turn is 
 | 14 Announce | Hook | none | Reads `status.md`, writes nothing |
 | 17–18 Plan | Build | `docs/plans/YYYY-MM-DD-title.md` | New file, only for a large task |
 | 19 Build | Build | `src/`, tests | The work itself |
-| 22 Close | Build | `project/status.md` | The line leaves "Open briefs"; the rest is brought up to date |
+| 22 Close | Build | `project/status.md` | Only after you accept the whole brief does its line leave "Open briefs" |
 | 23 Describe | Build | `project/wiki/topic.md` | How the topic works now; only if behaviour changed |
 | 24 Commit | Build | git | Everything above in one commit; a brief or decision still uncommitted goes in too. If the wiki page was forgotten, a hook stops the commit once |
 
@@ -139,7 +139,7 @@ A small to-do list library with add, toggle and filter by tag.
 - [Tag filter](briefs/2026-12-10-tag-filter.md): fast enough with 5,000 to-dos on a phone
 ```
 - ◆ Each open brief and question is one line in exactly this form. The session start script looks for `- [ ] [Title](briefs/….md)` and `- [ ] [Title](../docs/questions/….md)`; anything else is not announced.
-- A short note after the link says where a brief stands, such as `: phase 1 done, phase 2 next`. The build agent writes it when it commits part of a brief, and a new session announces it with the title.
+- A short note after the link says where a brief stands, such as `: phase 1 done, phase 2 next`. After the final phase, the note changes to `awaiting user acceptance`. A new session announces it with the title even if no commit was made.
 - ◆ 30 lines at most, otherwise you get a warning.
 - ◆ "Waiting to be tested" holds checks of work you accepted that can only be done later, on a device or with a key the agent does not have. The brief closes anyway; each line links to it and goes once you have checked it. A new session hears only how many there are.
 - Only the present: no history and no list of finished work.

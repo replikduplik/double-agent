@@ -400,3 +400,23 @@ test("new idea choices are tied to both sessions, the local project and a short 
   send();
   assert.equal(receive(), "");
 });
+
+test("a fresh chat announces work awaiting acceptance separately from deferred checks", () => {
+  const status = path.join(root, "project", "status.md");
+  fs.mkdirSync(path.join(root, "project", "briefs"));
+  fs.writeFileSync(path.join(root, "project", "briefs", "tags.md"), "# Tags\n");
+  const start = (session_id) => {
+    const result = run("session-start.js", { session_id, source: "startup" });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  fs.writeFileSync(status, "## Open briefs\n- [ ] [Tags](briefs/tags.md): awaiting user acceptance\n");
+  const pending = start("before-acceptance");
+  assert.match(pending, /Open briefs:\n- Tags \(awaiting user acceptance\): project\/briefs\/tags.md/);
+  assert.doesNotMatch(pending, /check\(s\) of accepted work/);
+
+  fs.writeFileSync(status, "## Open briefs\nNone.\n\n## Waiting to be tested\n- [Tags](briefs/tags.md): try on a phone\n");
+  const accepted = start("after-acceptance");
+  assert.doesNotMatch(accepted, /Open briefs:\n- Tags/);
+  assert.match(accepted, /1 check\(s\) of accepted work/);
+});
