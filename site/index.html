@@ -169,7 +169,7 @@ const who=r=>{$('who').className='band '+(r?'b':'i');$('wi').setAttribute('aria-
  $('perm').innerHTML=P.map(p=>`<div class="${p[2+r]?'':'no'}"><code>${p[0]}</code><b>${p[2+r]?'writes':'reads only'}</b><span>${p[1]}</span></div>`).join('')};
 $('wi').onclick=()=>who(0);$('wb').onclick=()=>who(1);
 const CS=[[['Install the plugin for this project, in its terminal','claude plugin install double-agent --marketplace replikduplik/double-agent --scope project'],['Start Claude Code there and set up the project, once','/double-agent:setup'],['Say what you want','Deleted to-dos should be recoverable']],
- [['Run in your project’s terminal and choose Codex. Without pnpm: npx github:replikduplik/double-agent','pnpm dlx github:replikduplik/double-agent'],['In the terminal, review the hooks and select Trust all if you approve. Quit Codex, then send this in a Codex chat','Follow .codex/double-agent/skills/setup/SKILL.md'],['Say what you want','idea: deleted to-dos should be recoverable']]];
+ [['Run in your project’s terminal and choose Codex. Without pnpm: npx --allow-git=root github:replikduplik/double-agent','pnpm dlx github:replikduplik/double-agent'],['In the terminal, review the hooks and select Trust all if you approve. Quit Codex, then send this in a Codex chat','Follow .codex/double-agent/skills/setup/SKILL.md'],['Say what you want','idea: deleted to-dos should be recoverable']]];
 let C=CS[0];
 const tool=t=>{C=CS[t];$('tc').setAttribute('aria-pressed',!t);$('tx').setAttribute('aria-pressed',!!t);
  $('cmd').innerHTML=C.map((c,i)=>`<div><h3>${c[0]}</h3><div class="row"><pre>${esc(c[1])}</pre><button class="copy" id="copy${i}" data-i="${i}">Copy</button></div></div>`).join('')};

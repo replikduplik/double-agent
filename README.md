@@ -83,8 +83,10 @@ pnpm dlx github:replikduplik/double-agent
 ```
 
 ```bash
-npx github:replikduplik/double-agent
+npx --allow-git=root github:replikduplik/double-agent
 ```
+
+With npm 12, `--allow-git=root` allows the GitHub package for this command only. Your npm settings stay unchanged.
 
 Choose Codex or both tools. When the installer opens Codex in the terminal, review the hooks and select **Trust all** if you approve. Quit Codex, then send this in a Codex chat in the project.
 

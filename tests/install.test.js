@@ -89,3 +89,20 @@ test("outside a terminal it installs nothing and asks the user to run it", () =>
   assert.match(r.stderr, /your own terminal/);
   assert.ok(!fs.existsSync(path.join(root, ".codex")));
 });
+
+test("the packaged installer prints a usable retry command for npm and pnpm", () => {
+  const copy = path.join(root, "node_modules", "double-agent", "install.js");
+  fs.mkdirSync(path.dirname(copy), { recursive: true });
+  fs.copyFileSync(installer, copy);
+  for (const [agent, command] of [
+    ["npm/12.0.1", "npx --allow-git=root"],
+    ["pnpm/10.0.0", "pnpm dlx"],
+  ]) {
+    const result = spawnSync(process.execPath, [copy], {
+      cwd: root, input: "", encoding: "utf8", env: { ...process.env, npm_config_user_agent: agent },
+    });
+    assert.equal(result.status, 1);
+    assert.equal(result.stderr.trim().split("\n").at(-1).trim(), command + " github:replikduplik/double-agent");
+    assert.ok(!fs.existsSync(path.join(root, ".codex")));
+  }
+});

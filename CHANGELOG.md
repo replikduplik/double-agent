@@ -8,7 +8,7 @@
 - **Where a brief stands.** A new session announces the note after a brief's link, such as "phase 1 done, phase 2 next".
 - **Checks before every commit.** The build agent runs the project's checks before it commits, also when you have already tried and accepted the work.
 - **A stronger guard.** `git stash`, `git clean`, `git reset --hard` and `git apply` can no longer sweep away a brief that is not committed. On Windows, a brief named with a Git Bash path such as `/c/Users/...` is guarded too.
-- **Install with npm.** `npx github:replikduplik/double-agent` works as well as the `pnpm dlx` line.
+- **Install with npm.** `npx --allow-git=root github:replikduplik/double-agent` works as well as the `pnpm dlx` line.
 - **Fixes.** The wiki reminder works in a project inside a subfolder of a repository, and only that project's files count as uncommitted. Setup writes briefs in the current form. If the role cannot be read, your message still goes through, with a warning. The row above the prompt counts open briefs the same way as session start.
 - **Shorter instructions.** The rules for plans, commits and writing a brief are read only when needed, so every session reads less.
 
