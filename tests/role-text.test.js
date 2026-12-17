@@ -16,9 +16,11 @@ for (const role of ["idea", "build"]) {
     assert.doesNotMatch(text, /\$\{CLAUDE_SKILL_DIR\}/);
     assert.doesNotMatch(text, /^---/, "no front matter");
     const named = [...text.matchAll(/`([^`]+\.md)`/g)].map(([, file]) => file).filter((file) => path.isAbsolute(file));
-    assert.ok(named.length > 0, "names at least one file");
+    const handover = path.resolve(skillDir(role), "..", "handover.md");
+    assert.ok(named.some(file => path.resolve(file) === handover));
+    assert.ok(named.some(file => path.dirname(file) === skillDir(role)));
     for (const file of named) {
-      assert.equal(path.dirname(file), skillDir(role));
+      if (path.resolve(file) !== handover) assert.equal(path.dirname(file), skillDir(role));
       assert.ok(fs.existsSync(file), file);
     }
   });

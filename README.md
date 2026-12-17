@@ -50,7 +50,9 @@ Both roles can read the whole project. The plugin checks where each role writes.
 
 Start a message with `idea:` or `build:` to switch roles. For a small fix, just ask in a new session. No brief needed.
 
-**Switch to build** keeps the current chat. Choose a new session for a fresh start with the brief. In Codex, if a choice disappears or the switch is unconfirmed, use the prefix. The Codex hook can check the last 64 KiB of the current local session to match a reply to its question. It does not copy or send the conversation.
+If you ask build to record a decision or idea to edit code, the agent offers a choice. **Switch to idea** or **Switch to build** continues your request here. A new session keeps this chat in its original role and takes the request to a fresh chat in the same project. If the agent cannot open one, it gives you the first message to paste.
+
+In Codex, if a choice disappears or the switch is unconfirmed, use the prefix. The Codex hook can check the last 64 KiB of the current local session to match a reply to its question. For a new local idea chat, each hook checks only its own session. An empty local file links the verified choice to that project and chat for two minutes. The hooks do not copy or send conversation text.
 
 Months later, you can follow a commit back to its brief and see why deleted tasks never expire.
 

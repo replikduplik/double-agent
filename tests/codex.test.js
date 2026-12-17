@@ -299,3 +299,104 @@ test("a commit that names its files is seen without staging", () => {
   assert.equal(decide("exec_command", 'git commit -m "x" -m "Brief: 2026-12-16-other" todo.js'), "deny");
   assert.equal(decide("exec_command", 'git commit -m "x" -m "Brief: 2026-12-16-third" -- README.md'), "allow");
 });
+
+test("a Codex handover leaves the blocked request in its original role until a switch", () => {
+  const decision = add("project/decisions/001-lists.md");
+  const code = add("todo.js");
+  for (const [target, blocked] of [["idea", decision], ["build", code]]) {
+    assert.equal(decide("apply_patch", blocked), "deny");
+    assert.equal(say(reply(choice("Open a new session"))), "");
+    assert.equal(decide("apply_patch", blocked), "deny");
+    const other = run("prompt.js", { session_id: "other-" + target, prompt: target + ": continue" });
+    assert.equal(other.status, 0, other.stderr);
+    assert.equal(decide("apply_patch", blocked, { session_id: "other-" + target }), "allow");
+    assert.equal(decide("apply_patch", blocked), "deny");
+    assert.match(say(reply(choice("Switch to " + target))), /switched to the/);
+    assert.equal(decide("apply_patch", blocked), "allow");
+  }
+});
+
+// A chat created by the desktop app receives a FunctionCallOutput, not a user prompt.
+function ideaHandover() {
+  const parent = "01a27b3e-d9b6";
+  const child = "new-thread";
+  const { file, question, event, write } = questionLog("Yeni oturum aç");
+  question.payload.arguments = JSON.stringify({ questions: [
+    { title: choice("").question, options: ["Switch to idea", "Yeni oturum aç"] },
+  ] });
+  const created = { type: "event_msg", payload: { ...event.payload, item: {
+    type: "McpToolCall", tool: "create_thread", server: "codex_app", environmentId: "local", status: "completed",
+    arguments: { target: { type: "project", environment: { type: "local" } }, prompt: "idea: record a decision" },
+    result: { isError: false, content: [{ type: "text", text: JSON.stringify({ hostId: "local", threadId: child }) }] },
+  } } };
+  const check = (extra) => run("guard.js", { tool_name: "exec_command", tool_input: { command: "git status --short" }, ...extra });
+  function send(...lines) {
+    write(...(lines.length ? lines : [question, event, created]));
+    const result = check({ transcript_path: file });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, "");
+  }
+  function receive({ source = parent, session = child, cwd = root, prefix = "idea:" } = {}) {
+    const transcript_path = path.join(path.dirname(file), "rollout-test-" + session + ".jsonl");
+    const item = { type: "FunctionCallOutput", name: "create_thread", namespace: "codex_app",
+      output: `<codex_delegation>\n  <source_thread_id>${source}</source_thread_id>\n  <input>${prefix} record a decision</input>\n</codex_delegation>` };
+    fs.writeFileSync(transcript_path, JSON.stringify({ type: "event_msg", payload: {
+      type: "item_completed", thread_id: session, turn_id: "t2", item,
+    } }) + "\n");
+    const result = check({ cwd, transcript_path, session_id: session, turn_id: "t2" });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  }
+  return { child, question, event, created, send, receive };
+}
+
+test("a verified new idea chat receives its role once while the source stays in build", () => {
+  const { send, receive, child } = ideaHandover();
+  const decision = add("project/decisions/001-list.md");
+  assert.equal(receive(), ""); // child runs first
+  send();
+  assert.match(receive(), /switched to the idea agent.*You are now the idea agent/);
+  assert.equal(decide("apply_patch", decision), "deny");
+  assert.equal(decide("apply_patch", decision, { session_id: child }), "allow");
+  assert.equal(decide("apply_patch", add("todo.js"), { session_id: child }), "deny");
+  assert.equal(receive(), "");
+  assert.equal(run("prompt.js", { session_id: child, prompt: "build: back" }).status, 0);
+  send();
+  assert.equal(receive(), "");
+  assert.equal(decide("apply_patch", decision, { session_id: child }), "deny");
+});
+
+test("an agent prefix, unverified selection or failed creation cannot authorize a new role", () => {
+  const { send, receive, question, event, created } = ideaHandover();
+  for (const lines of [[created], [question, created], [event, created], [question, created, event],
+    [question, event, created, created], [question, event, created, event]]) {
+    send(...lines);
+    assert.equal(receive(), "");
+  }
+  created.payload.item.result.isError = true;
+  send();
+  assert.equal(receive(), "");
+  created.payload.item.result.isError = false;
+  question.payload.arguments = question.payload.arguments.replace("Switch to idea", "Switch to build");
+  send();
+  assert.equal(receive(), "");
+});
+
+test("new idea choices are tied to both sessions, the local project and a short time window", () => {
+  const { send, receive } = ideaHandover();
+  const cwd = path.join(root, "other");
+  fs.mkdirSync(path.join(cwd, "project"), { recursive: true });
+  fs.writeFileSync(path.join(cwd, "project/status.md"), "");
+  send();
+  for (const input of [{ source: "unrelated" }, { session: "unrelated" }, { prefix: "build:" }, { cwd }]) {
+    assert.equal(receive(input), "");
+  }
+  const dir = path.join(home, "double-agent", "roles");
+  const markers = fs.readdirSync(dir);
+  assert.equal(markers.length, 1);
+  const marker = path.join(dir, markers[0]);
+  assert.equal(fs.statSync(marker).size, 0);
+  fs.utimesSync(marker, 1, 1);
+  send();
+  assert.equal(receive(), "");
+});

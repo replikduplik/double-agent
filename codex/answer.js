@@ -1,24 +1,27 @@
 const fs = require("node:fs");
 const path = require("node:path");
-const { roleFromAnswer } = require("../core/role-switch.js");
+const { roleFromPrefix, roleFromAnswer } = require("../core/role-switch.js");
 const { codexHome } = require("./common.js");
 
 // The desktop app can deliver several answers together. Only the selected
 // answer may change the role, never the title, option list or surrounding text.
-function desktopChoice(text) {
+function desktopChoice(text, includeNewSession = false) {
   if (typeof text !== "string") return;
   const match = /^<send_user_message_question_reply>\s*(\[[\s\S]*\])\s*<\/send_user_message_question_reply>$/.exec(text.trim());
   if (!match) return;
   try {
     let selected;
-    for (const item of JSON.parse(match[1])) {
+    const answers = JSON.parse(match[1]);
+    for (const item of answers) {
       if (typeof item?.answer !== "string" || typeof item.question !== "string") return;
       const id = JSON.parse(item.questionItemId);
       if (!Array.isArray(id) || id.length !== 3 || id[0] !== "request_user_input_async") return;
       const [, callId, index] = id;
       if (typeof callId !== "string" || !callId || !Number.isSafeInteger(index) || index < 0) return;
       const role = roleFromAnswer(item.answer);
-      if (!role) continue;
+      const newSession = includeNewSession && /^(?:Yeni oturum aç|Open a new session|New idea session)$/i.test(item.answer);
+      if (!role && !newSession) continue;
+      if (newSession && answers.length !== 1) return;
       if (selected) return;
       selected = { role, callId, index, question: item.question, answer: item.answer };
     }
@@ -32,7 +35,7 @@ function desktopChoice(text) {
 // Mid-turn replies may reach the agent without a new UserPromptSubmit.
 // Use only the tail of the hook-supplied session file. Never search for a
 // transcript, persist text, or pass transcript contents on to the model.
-function recentChoice({ transcript_path: file, session_id: session, turn_id: turn }) {
+function recentAction({ transcript_path: file, session_id: session, turn_id: turn }) {
   if (!file || !session || !turn) return;
   try {
     const real = fs.realpathSync(file);
@@ -49,24 +52,40 @@ function recentChoice({ transcript_path: file, session_id: session, turn_id: tur
     } finally {
       fs.closeSync(fd);
     }
-    if (!text.includes("<send_user_message_question_reply>")) return;
+    if (!text.includes("<send_user_message_question_reply>") && !text.includes("<codex_delegation>")) return;
     // Work backwards from the latest user event. A later message, a turn
     // boundary, a partial record or a missing question invalidates the match.
-    let choice;
+    let choice, created;
     for (const line of text.trimEnd().split("\n").reverse()) {
       const { type, payload: p } = JSON.parse(line);
       if (type === "event_msg" && ["task_started", "task_complete", "turn_aborted"].includes(p.type)) return;
+      if (type === "event_msg" && p.type === "item_completed" && p.thread_id === session && p.turn_id === turn) {
+        const item = p.item;
+        if (item?.type === "McpToolCall" && item.server === "codex_app" && item.tool === "create_thread") {
+          if (choice || created) return;
+          created = createdIdeaThread(item);
+          if (!created || created === session) return;
+        }
+        if (item?.type === "FunctionCallOutput" && item.namespace === "codex_app" && item.name === "create_thread") {
+          if (choice || created || typeof item.output !== "string") return;
+          const source = /^<codex_delegation>\s*<source_thread_id>([\w-]+)<\/source_thread_id>\s*<input>idea:/i.exec(item.output)?.[1];
+          if (source && source !== session) return { source };
+          return;
+        }
+      }
       if (type === "event_msg" && p.type === "item_completed" && p.item?.type === "UserMessage") {
         if (choice || p.thread_id !== session || p.turn_id !== turn || p.item.content.length !== 1) return;
         const part = p.item.content[0];
         if (part.type !== "text") return;
-        choice = desktopChoice(part.text);
+        choice = desktopChoice(part.text, true);
         if (!choice) return;
       }
       if (choice && type === "response_item" && p.type === "function_call" && p.call_id === choice.callId) {
         if (p.name !== "request_user_input_async") return;
         const question = JSON.parse(p.arguments).questions[choice.index];
-        if (question?.title === choice.question && Array.isArray(question.options) && question.options.includes(choice.answer)) return choice.role;
+        if (question?.title !== choice.question || !Array.isArray(question.options) || !question.options.includes(choice.answer)) return;
+        if (choice.role) return { role: choice.role };
+        if (created && question.options.length === 2 && question.options.includes("Switch to idea")) return { created };
         return;
       }
     }
@@ -75,4 +94,14 @@ function recentChoice({ transcript_path: file, session_id: session, turn_id: tur
   }
 }
 
-module.exports = { desktopChoice, recentChoice };
+// Only the app's completed local tool result identifies the destination.
+// An agent-authored prompt or a quoted thread id alone grants nothing.
+function createdIdeaThread(item) {
+  const { target, prompt } = item.arguments ?? {};
+  if (item.status !== "completed" || item.result?.isError !== false || item.environmentId !== "local") return;
+  if (target?.type !== "project" || target.environment?.type !== "local" || roleFromPrefix(prompt)?.role !== "idea") return;
+  const result = JSON.parse(item.result.content[0].text);
+  if (result.hostId === "local" && typeof result.threadId === "string" && /^[\w-]+$/.test(result.threadId)) return result.threadId;
+}
+
+module.exports = { desktopChoice, recentAction };

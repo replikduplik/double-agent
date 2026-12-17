@@ -1,0 +1,12 @@
+# Handing a request to the other role
+
+Ask once in the user's language with the question tool (Claude Code: AskUserQuestion, Codex: request_user_input_async). Name the task. Use the exact English label `Switch to idea` or `Switch to build` for this session. Offer "Open a new session" in the user's language as the other option. When the role instructions give a different alternative (a simple build, saving ideas or writing a brief first), use it instead of the new session option.
+
+- Wait for the user's choice. In Codex, use the sleep tool as needed. Never end the turn with the question pending. A tool acknowledgment is not a choice. On skip or cancellation, stop without switching or opening a chat.
+- Same session: wait for the hook to confirm the switch. In Codex, if the notice is missing, run `git status --short` once to let the hook verify the reply. Once confirmed, continue the original request under the new role's rules. If unconfirmed, ask for just `idea:` or `build:` and stop. If you cannot ask and wait with a tool, offer the choices in chat with that prefix.
+- New session: only on explicit choice, leave this role unchanged and use a chat creation tool if available (in Codex look for `create_thread`). In the same project folder, start the first message with the target prefix (`idea:` or `build:`) and include the request, relevant constraints and any brief path and next phase. Send only what the task needs. Ask the receiving agent to check its active role before working and ask for the prefix if it does not match. Use a separate worktree only if requested and the brief is committed. If you cannot open a chat, give that message to paste in a new one.
+
+## Codex only, new idea session
+Use exactly `Yeni oturum aç` in Turkish or `Open a new session` in English (otherwise `New idea session`) opposite `Switch to idea`. Codex delivers the initial prompt as a tool result. Include this instruction in the `idea:` prompt: "Before any work, run git status --short to receive the idea role. If still in build, wait five seconds and repeat once. Without confirmation ask for idea: and stop." Immediately after create_thread returns, run `git status --short` in the original session in a separate tool call so the hook can verify the choice and the created chat together. Do this before waiting for the new session. Do not claim the role changed without confirmation.
+
+A handover grants no extra permission to write or commit. Never retry a blocked write in the original role.

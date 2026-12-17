@@ -20,7 +20,7 @@ const hooks = () => JSON.parse(read(".codex/hooks.json")).hooks;
 
 test("a fresh install copies the rules, writes the hooks and AGENTS.md", () => {
   const { written, ignored, hooksChanged } = installCodex(root);
-  for (const file of ["core/guard.js", "codex/guard.js", "skills/build/SKILL.md", "skills/build/plan.md", "skills/idea/write.md"]) {
+  for (const file of ["core/guard.js", "codex/guard.js", "codex/handover.js", "skills/handover.md", "skills/build/SKILL.md", "skills/build/plan.md", "skills/idea/write.md"]) {
     assert.ok(fs.existsSync(path.join(root, ".codex/double-agent", file)), file);
   }
   assert.ok(!fs.existsSync(path.join(root, ".codex/double-agent/hooks")), "Claude's hooks are not copied");

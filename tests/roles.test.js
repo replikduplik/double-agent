@@ -651,3 +651,18 @@ test("other answers leave the role alone", () => {
   fs.rmSync(path.join(root, "project", "status.md"));
   assert.equal(answer("Switch to idea"), null);
 });
+
+test("a Claude handover keeps the original guard until the user switches here", () => {
+  for (const [target, file] of [["idea", "project/decisions/001-lists.md"], ["build", "todo.js"]]) {
+    assert.equal(denied(file), true);
+    assert.equal(answer("Open a new session"), null);
+    assert.equal(denied(file), true);
+    const session_id = "other-" + target;
+    const other = run("role-from-prompt.js", { session_id, prompt: target + ": continue" });
+    assert.equal(other.status, 0, other.stderr);
+    assert.equal(denied(file, { session_id }), false);
+    assert.equal(denied(file), true);
+    assert.ok(answer("Switch to " + target));
+    assert.equal(denied(file), false);
+  }
+});

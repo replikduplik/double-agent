@@ -55,6 +55,10 @@ sequenceDiagram
     end
 ```
 
+If you ask build to write a decision, it offers `Switch to idea` or a new session. Ask idea to fix a typo in code and it offers `Switch to build` or a new session. The agent waits for your choice, even if a write was already blocked. Switching here continues the request under the new role’s usual approval rules. A new session leaves this chat unchanged and starts with `idea:` or `build:` and the request. If the question tool is unavailable, choose in chat.
+
+Codex delivers a new chat’s request as a tool result. For a local idea chat, the original hook matches the choice to the app’s completed chat creation. The new hook checks the project and both chat IDs on its first tool call. A missing match leaves the role unchanged. Type `idea:` in the new chat if asked.
+
 After the brief, choose `Switch to build` to continue in the same chat. Choosing a new session keeps the original chat in idea. When a chat creation tool is available, the agent opens a new chat in the same folder and asks it to build the named brief, starting with the next phase. Otherwise it gives you a message to paste into a new chat.
 
 In Codex, the agent waits for your choice. A reply can arrive while the turn is still running. Before a tool runs, the hook can read up to 64 KiB from the end of the current local session file. It checks the latest user event against the session, turn, question and offered option. It stores only the role and sends no transcript text. If the switch is unconfirmed, start your next message with `idea:` or `build:`.
