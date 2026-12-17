@@ -22,7 +22,7 @@
 <p>Automated checks and real sessions put the core workflow to the test in sample projects and one real project. See what worked, what broke and how it was fixed.</p></header>
 
 <section class="band" style="padding-top:0"><div class="in">
-<p class="snapshot">Version 0.1.0 · <time datetime="2026-12-16">16 December 2026</time></p>
+<p class="snapshot">Version 0.1.0 · <time datetime="2026-12-17">17 December 2026</time></p>
 <div class="nums">
 <div><b>62</b><span>automated Node.js tests</span></div>
 <div><b>30+</b><span>trials in real sessions</span></div>
@@ -31,7 +31,7 @@
 </div></div></section>
 
 <section class="band ask"><div class="in"><h2>Checked on every change</h2>
-<p class="lead">A set of automatic checks runs whenever the code changes, on Linux and macOS and on two Node versions. They make sure each role writes only in its own area, that switching roles works, that the installer never overwrites what you already have, and that the buttons in Claude Code show the right role.</p>
+<p class="lead">A set of automatic checks runs on Linux with two Node versions whenever the code changes, and on macOS before every commit. They make sure each role writes only in its own area, that switching roles works, that the installer never overwrites what you already have, and that the buttons in Claude Code show the right role.</p>
 <p class="lead">The guard was also fed 13,125 real commands from earlier sessions, without running any of them. It could not read one; none made it crash.</p>
 </div></section>
 
@@ -47,6 +47,8 @@
 <div class="card"><span class="tag ok">Held</span><h3>Setting up Codex</h3><p>The agent left the choice of tools to the user. The installer wrote the files, Codex asked to trust them once, and the next session started as the build agent.</p><span class="where">Codex desktop app</span></div>
 <div class="card"><span class="tag ok">Held</span><h3>Keeping the wiki current</h3><p>A commit that finished a brief without describing the change was stopped once. The agent found or wrote the page, and the commit went through.</p><span class="where">Claude Code and Codex</span></div>
 <div class="card"><span class="tag ok">Held</span><h3>Opening with a picture</h3><p>Ten first messages of an idea talk, with three models. Each opened with a small scene from the project, and a plain “no, just a count” was accepted without an interview.</p><span class="where">Claude Code, three models</span></div>
+<div class="card"><span class="tag ok">Held</span><h3>Ideas go to the idea agent</h3><p>Asked to brainstorm in a build session, the agent named each idea in one line and offered to switch, instead of designing it there.</p><span class="where">Claude Code, desktop app</span></div>
+<div class="card"><span class="tag ok">Held</span><h3>A large idea in phases</h3><p>A talk with several ideas became one brief in three phases, with the undecided ones kept for later. The idea agent opened the build session itself, which planned and built only the first phase and left the brief open for the rest.</p><span class="where">Claude Code, desktop app</span></div>
 </div></div></section>
 
 <section class="band ask"><div class="in"><h2>Broke, then fixed</h2>
