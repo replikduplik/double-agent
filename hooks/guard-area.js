@@ -2,14 +2,18 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { findViolation, realPath, shellTargets, usesLayout } = require("../core/guard.js");
-const { readRole, rolesDir } = require("./role-store.js");
+const store = require("./role-store.js");
+const { pauseReason, beforeTool, afterTool } = require("../core/change-check.js");
 
 const input = JSON.parse(fs.readFileSync(0, "utf8"));
 const root = realPath(process.env.CLAUDE_PROJECT_DIR);
 
 // The plugin may be enabled everywhere; only projects that use the layout are guarded.
-if (usesLayout(root)) {
-  const reason = check();
+if (["PostToolUse", "PostToolUseFailure"].includes(input.hook_event_name)) {
+  const reason = afterTool(input, root, store);
+  if (reason) console.log(JSON.stringify({ continue: false, stopReason: "double-agent: " + reason }));
+} else if (usesLayout(root)) {
+  const reason = pauseReason(store, input.session_id) ?? check() ?? beforeTool(input, root, store);
   if (reason) {
     console.log(
       JSON.stringify({
@@ -32,5 +36,5 @@ function check() {
   } else {
     targets = [path.resolve(input.cwd, input.tool_input.file_path ?? input.tool_input.notebook_path)];
   }
-  return findViolation({ role: readRole(input.session_id), targets, root, rolesDir: rolesDir() });
+  return findViolation({ role: store.readRole(input.session_id), targets, root, rolesDir: store.rolesDir() });
 }

@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { beforeEach, test } = require("node:test");
-const { patchTargets } = require("../codex/patch-targets.js");
+const { patchTargets } = require("../core/patch-targets.js");
 
 const codex = path.join(__dirname, "..", "codex");
 let root;
@@ -451,4 +451,41 @@ test("Codex keeps the active role and brief when a local link is malformed", () 
 
 test("a failed Git inspection denies a Codex shell operation", () => {
   assert.equal(decide("exec_command", "git apply missing.patch"), "deny");
+});
+
+test("Codex reports an unexpected edit to an existing draft and pauses until user input", () => {
+  const draft = path.join(root, "project", "draft.md");
+  fs.writeFileSync(draft, "pending");
+  const call = { tool_name: "Bash", tool_use_id: "scan-1", tool_input: { command: "npm test" } };
+  const invoke = hook_event_name => {
+    const r = run("guard.js", { ...call, hook_event_name });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout && JSON.parse(r.stdout);
+  };
+  assert.equal(invoke("PreToolUse"), "");
+  fs.appendFileSync(draft, " revision");
+  const result = invoke("PostToolUse");
+  assert.equal(result.decision, "block");
+  assert.match(result.reason, /draft.md/);
+  assert.match(result.reason, /Session paused.*no more tool calls, including reads/);
+  for (const command of ["cat .codex/double-agent/skills/handover.md", "touch project/draft.md"]) {
+    const blocked = run("guard.js", { ...call, hook_event_name: "PreToolUse", tool_input: { command } });
+    assert.equal(JSON.parse(blocked.stdout).hookSpecificOutput.permissionDecisionReason, result.reason);
+  }
+  assert.doesNotMatch(result.reason, /pending|revision/);
+  assert.equal(fs.readFileSync(draft, "utf8"), "pending revision");
+  assert.equal(decide("apply_patch", add("todo.js")), "deny");
+  assert.equal(decide("apply_patch", add("todo.js"), { session_id: "other" }), "allow");
+  say("Leave the draft as it is.");
+  assert.equal(decide("apply_patch", add("todo.js")), "allow");
+  assert.equal(fs.readFileSync(draft, "utf8"), "pending revision");
+});
+
+test("Codex uses the same patch targets in shell input and the patch tool", () => {
+  for (const file of ["project/briefs/a.md", "src/a.js", ".codex/hooks.json"]) {
+    const command = "apply_patch <<'PATCH'\n" + add(file) + "\nPATCH";
+    assert.equal(decide("Bash", command), decide("apply_patch", add(file)));
+  }
+  assert.equal(decide("shell", "touch $UNKNOWN"), "deny");
+  assert.equal(decide("shell", ["unexpected"]), "deny");
 });

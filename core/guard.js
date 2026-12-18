@@ -10,7 +10,7 @@ function shellTargets(command, cwd, root, variables = {}) {
     return { targets: writeTargets(command, cwd, { CLAUDE_PROJECT_DIR: root, ...variables }) };
   } catch (err) {
     if (!(err instanceof ParseError)) throw err;
-    return { reason: `The command could not be read (${err.message}). Split it into simpler commands.` };
+    return { reason: `The command could not be read (${err.message}). Stop and ask the user for explicit file paths before retrying.` };
   }
 }
 
@@ -25,30 +25,31 @@ function findViolation({ role, targets, root, rolesDir, sessionsDir }) {
     if (sessions && (contains(sessions, file) || contains(file, sessions))) {
       return "Codex session records are read-only for both roles.";
     }
-    if (file === roles || file.startsWith(roles + path.sep)) {
+    if (contains(roles, file) || contains(file, roles)) {
       return "Only the user can change the role.";
     }
     const relative = path.relative(root, file);
-    if (relative.startsWith("..") || path.isAbsolute(relative)) continue; // outside the project
+    if (!contains(root, file)) continue;
     const name = relative || "the project folder";
 
-    // macOS and Windows ignore case in paths: "Project/x" is the same file as "project/x".
-    const lower = relative.toLowerCase();
-    const inIdeaArea = lower === "project" || lower.startsWith(`project${path.sep}`);
-    // Facts that change with the code: where the project stands and how the product works.
-    const wiki = path.join("project", "wiki");
-    const isShared = lower === path.join("project", "status.md") || lower === wiki || lower.startsWith(wiki + path.sep);
+    if (!protectedPath(role, relative)) continue;
     const rule = "Do not try another way to write it. Only the user can change the role.";
 
-    if (role === "idea" && !inIdeaArea) {
+    if (role === "idea") {
       return `The idea agent only writes under project/. "${name}" belongs to the build agent: describe the work in project/briefs/ instead. ${rule}`;
     }
-    // The project folder itself contains project/, so moving or deleting it counts too.
-    if (role === "build" && (relative === "" || (inIdeaArea && !isShared))) {
-      return `The build agent cannot write "${name}". Under project/ it may only update status.md and wiki/: put open decisions in docs/questions/ instead. ${rule}`;
-    }
+    return `The build agent cannot write "${name}". Under project/ it may only update status.md and wiki/: put open decisions in docs/questions/ instead. ${rule}`;
   }
   return null;
+}
+
+function protectedPath(role, relative) {
+  if (!relative) return true;
+  const lower = relative.toLowerCase();
+  const project = lower === "project" || lower.startsWith("project" + path.sep);
+  if (role === "idea") return !project;
+  const wiki = path.join("project", "wiki");
+  return project && lower !== path.join("project", "status.md") && lower !== wiki && !lower.startsWith(wiki + path.sep);
 }
 
 function contains(parent, child) {
@@ -68,4 +69,4 @@ function realPath(p) {
 
 const usesLayout = (root) => fs.existsSync(path.join(root, "project", "status.md"));
 
-module.exports = { findViolation, realPath, shellTargets, usesLayout };
+module.exports = { findViolation, protectedPath, realPath, shellTargets, usesLayout };

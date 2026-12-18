@@ -16,6 +16,8 @@ for (const role of ["idea", "build"]) {
     assert.doesNotMatch(text, /\$\{CLAUDE_SKILL_DIR\}/);
     assert.doesNotMatch(text, /^---/, "no front matter");
     const named = [...text.matchAll(/`([^`]+\.md)`/g)].map(([, file]) => file).filter((file) => path.isAbsolute(file));
+    assert.match(text, /Session paused.*no more tool calls, including reads.*Skip role switches/);
+    assert.match(text, /denied the write before execution because it belongs to the other role/);
     const handover = path.resolve(skillDir(role), "..", "handover.md");
     assert.ok(named.some(file => path.resolve(file) === handover));
     assert.ok(named.some(file => path.dirname(file) === skillDir(role)));

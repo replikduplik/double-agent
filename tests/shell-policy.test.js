@@ -1,0 +1,68 @@
+// Only the parser sees these examples. Never run the sample shell commands.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { test } = require("node:test");
+const { shellTargets, findViolation } = require("../core/guard.js");
+
+const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "role-policy-")));
+for (const dir of ["src", "project/briefs", "project/wiki"]) fs.mkdirSync(path.join(root, dir), { recursive: true });
+for (const file of ["src/a.js", "project/status.md", "project/briefs/a.md"]) fs.writeFileSync(path.join(root, file), "");
+
+function denied(command, role) {
+  const { targets, reason } = shellTargets(command, root, root);
+  return Boolean(reason || findViolation({ targets, root, role, rolesDir: path.join(root, ".roles") }));
+}
+
+const cases = {
+  build: {
+    protected: [
+      "touch project/briefs/a.md", "touch proj*/briefs/a.md", "touch */briefs/a.md",
+      "timeout 5 touch project/briefs/a.md", "find project/briefs -exec touch {} +",
+      "bash <<'END'\ntouch project/briefs/a.md\nEND",
+      "apply_patch <<'END'\n*** Begin Patch\n*** Update File: project/briefs/a.md\n*** End Patch\nEND",
+      "git -C project restore briefs/a.md", "git checkout HEAD project/briefs/a.md",
+      "git checkout .", "git restore 'proj*/briefs/a.md'",
+    ],
+    ordinary: [
+      "touch src/*.js", "cat project/briefs/*.md", "git status --short", "git -C project status",
+      "git checkout feat/topic", "git restore --staged project/briefs/a.md",
+      "find project -name '*.md' -print", "printf x | xargs echo", "timeout 2 cat project/status.md",
+      "cat <<'END'\ntouch project/briefs/a.md\nEND", "F=src/a.js; touch \"$F\"",
+      "apply_patch <<'END'\n*** Begin Patch\n*** Update File: src/a.js\n*** End Patch\nEND",
+    ],
+  },
+  idea: {
+    protected: ["touch src/a.js", "timeout 5 touch src/a.js", "git -C src restore a.js", "bash -s <<'END'\ntouch src/a.js\nEND"],
+    ordinary: ["touch project/briefs/*.md", "git restore -s HEAD -- project/briefs/a.md",
+      "truncate -s 0 project/status.md", "git -C project restore briefs/a.md", "cat src/a.js"],
+  },
+};
+
+for (const [role, groups] of Object.entries(cases)) {
+  for (const [kind, commands] of Object.entries(groups)) {
+    test(role + " classifies " + kind + " shell examples", () => {
+      const mismatches = commands.filter(command => denied(command, role) !== (kind === "protected"));
+      assert.deepEqual(mismatches, []);
+    });
+  }
+}
+
+test("unresolved writes ask for an explicit path while ordinary reads stay available", () => {
+  for (const input of ['touch "$FILE"', "cd $DIR && touch draft.md", "touch src/**/a.js", "xargs touch", "find project -delete",
+    "apply_patch < edit.patch", "cat <<EOF\n$(touch example)\nEOF"]) {
+    assert.match(shellTargets(input, root, root).reason, /explicit file paths/, input);
+  }
+  assert.equal(denied('cat "$FILE"', "idea"), false);
+  assert.equal(denied('F=project/status.md; touch "$F"', "build"), false);
+  assert.equal(denied("touch ..name", "idea"), true);
+});
+
+test("nested wrappers and directory changes retain the write restriction", () => {
+  assert.equal(denied("timeout -k 1 5 touch project/briefs/a.md", "build"), true);
+  assert.equal(denied("cd proj* && touch briefs/a.md", "build"), true);
+  assert.equal(denied("git checkout HEAD project/briefs/a.md", "idea"), false);
+  assert.equal(denied("git checkout --pathspec-from-file=list", "build"), true);
+  assert.equal(denied("git -C project -C briefs restore a.md", "build"), true);
+});

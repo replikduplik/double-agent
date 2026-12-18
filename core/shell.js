@@ -41,7 +41,9 @@ function parse(src, start, stopAtParen, segments) {
       if (redirectOut && !(redirectDup && /^(\d+|-)$/.test(cur.text))) redirects.push(cur);
       expect = null;
     } else if (expect === "heredoc" || expect === "heredoc-strip") {
-      pendingHeredocs.push({ delim: cur.text, strip: expect === "heredoc-strip" });
+      const doc = { delim: cur.text, strip: expect === "heredoc-strip", quoted: cur.quoted, lines: [] };
+      (words.heredocs ??= []).push(doc);
+      pendingHeredocs.push(doc);
       expect = null;
     } else {
       words.push(cur);
@@ -61,7 +63,7 @@ function parse(src, start, stopAtParen, segments) {
     // i points at the newline that ends the command line.
     for (const h of pendingHeredocs) {
       for (;;) {
-        if (i >= n) return;
+        if (i >= n) throw new ParseError("unterminated heredoc");
         const lineStart = i + 1;
         let lineEnd = src.indexOf("\n", lineStart);
         if (lineEnd === -1) lineEnd = n;
@@ -69,6 +71,7 @@ function parse(src, start, stopAtParen, segments) {
         if (h.strip) line = line.replace(/^\t+/, "");
         i = lineEnd;
         if (line === h.delim) break;
+        h.lines.push(line);
       }
     }
     pendingHeredocs = [];
@@ -96,12 +99,14 @@ function parse(src, start, stopAtParen, segments) {
         continue;
       }
       startWord();
+      cur.quoted = true;
       if (i + 1 < n) cur.text += src[i + 1];
       i += 2;
       continue;
     }
     if (c === "'") {
       startWord();
+      cur.quoted = true;
       const end = src.indexOf("'", i + 1);
       if (end === -1) throw new ParseError("unterminated single quote");
       cur.text += src.slice(i + 1, end);
@@ -110,6 +115,7 @@ function parse(src, start, stopAtParen, segments) {
     }
     if (c === "\"") {
       startWord();
+      cur.quoted = true;
       i++;
       for (;;) {
         if (i >= n) throw new ParseError("unterminated double quote");
@@ -259,6 +265,7 @@ function parse(src, start, stopAtParen, segments) {
 
   if (stopAtParen) throw new ParseError("unterminated $(");
   endSegment();
+  if (pendingHeredocs.length) throw new ParseError("missing heredoc body");
   return i;
 }
 
@@ -321,7 +328,7 @@ function resolveCd(ctx, args) {
     return;
   }
   const t = rest[0];
-  if (t.dynamic || t.text === "-") {
+  if (t.dynamic || t.glob || t.text === "-") {
     ctx.cwd = null;
     return;
   }

@@ -1,6 +1,7 @@
 // UserPromptSubmit for Codex: switches the role when the message starts with "idea:" or "build:",
 // or on a role choice in a numbered or structured desktop reply.
 const { desktopChoice } = require("./answer.js");
+const { resume } = require("../core/change-check.js");
 const { roleText } = require("../core/role-text.js");
 const { roleFromAnswer, roleFromPrefix } = require("../core/role-switch.js");
 const { findRoot, readInput, store } = require("./common.js");
@@ -12,6 +13,7 @@ try {
 
   if (root) {
     const roles = store(root);
+    if (input.prompt?.trim()) resume(roles, input.session_id);
     const prefix = roleFromPrefix(input.prompt);
     const text = String(input.prompt).trim();
     const answered = desktopChoice(text)?.role ?? roleFromAnswer(text.replace(/^\d+\\?\.\s*/, ""));

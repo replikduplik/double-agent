@@ -6,85 +6,165 @@ const os = require("node:os");
 const path = require("node:path");
 const { ParseError, tokenize, splitCommand, resolveCd, nativePath } = require("./shell.js");
 
-const EVERY_OPERAND = new Set(["rm", "rmdir", "unlink", "shred", "touch", "mkdir", "truncate", "tee", "mv"]);
+const { patchTargets } = require("./patch-targets.js");
+const { globTargets } = require("./glob-targets.js");
+
+const EVERY_OPERAND = new Set(["rm", "rmdir", "unlink", "shred", "touch", "mkdir", "tee", "mv"]);
 const LAST_OPERAND = new Set(["cp", "install", "ln", "rsync"]);
 const IN_PLACE_EDITORS = new Set(["sed", "gsed", "perl"]);
 const SHELLS = new Set(["sh", "bash", "zsh", "dash"]);
 
 // Returns absolute paths. Throws ParseError when the command cannot be read.
 function writeTargets(command, cwd, vars = {}) {
+  if (typeof command !== "string") throw new ParseError("expected a shell command string");
   const ctx = { cwd, home: os.homedir() };
   const known = { HOME: os.homedir(), ...vars };
   const targets = [];
 
-  const add = (words) => {
+  function add(words, dir = ctx.cwd, git = false) {
     for (const word of words) {
-      const file = resolveWord(word, ctx.cwd, known);
-      if (file) targets.push(file);
+      const file = resolveWord(word, dir, known);
+      if (!file) throw new ParseError("unknown write target");
+      if (git && word.text.startsWith(":")) throw new ParseError("unsupported Git pathspec");
+      if (word.glob || ((git || (word.dynamic && !word.quoted)) && /[*?\[]/.test(file))) {
+        const matches = globTargets(file);
+        if (!matches.length) throw new ParseError("unresolved write pattern");
+        targets.push(...matches);
+      } else targets.push(file);
     }
-  };
+  }
 
   for (const words of tokenize(command)) {
     add(words.redirects);
-    const parts = splitCommand(words);
+    const docs = words.heredocs ?? [];
+    for (const doc of docs) {
+      if (!doc.quoted && doc.lines.some(line => /\$\(|`/.test(line))) {
+        throw new ParseError("command substitution in a heredoc");
+      }
+    }
+    let parts = splitCommand(words);
     if (!parts) {
       for (const { text, dynamic } of words) {
         const [, name, value] = /^(\w+)=(.*)$/s.exec(text) ?? [];
         if (name && !dynamic) known[name] = value;
+        else if (name) delete known[name];
       }
       continue;
     }
+    while (parts && path.basename(parts.cmd.text) === "timeout") {
+      let duration = 0;
+      while (parts.args[duration]?.text.startsWith("-")) {
+        if (["-s", "-k", "--signal", "--kill-after"].includes(parts.args[duration++].text)) duration++;
+      }
+      if (!/^\d+(\.\d+)?[smhd]?$/.test(parts.args[duration]?.text)) throw new ParseError("unknown timeout command");
+      parts = splitCommand(parts.args.slice(duration + 1));
+    }
+    if (!parts) continue;
     const name = path.basename(parts.cmd.text);
     const { args } = parts;
+    const body = docs.at(-1)?.lines.join("\n");
 
     if (name === "cd" || name === "pushd") {
       resolveCd(ctx, args.map((word) => expand(word, ctx.cwd, known)));
     } else if (SHELLS.has(name)) {
       const flag = args.findIndex((word) => /^-\w*c$/.test(word.text));
-      const script = args[flag + 1];
-      if (flag !== -1 && script && ctx.cwd) targets.push(...writeTargets(script.text, ctx.cwd, known));
+      const script = flag === -1 ? body : args[flag + 1]?.text;
+      if (script) targets.push(...writeTargets(script, ctx.cwd, known));
+    } else if (name === "apply_patch") {
+      const patch = body ?? args[0]?.text;
+      if (!ctx.cwd || !patch || (body ? !docs.at(-1).quoted && body.includes("$") : args[0]?.dynamic)) {
+        throw new ParseError("unresolved patch input");
+      }
+      try {
+        targets.push(...patchTargets(patch, ctx.cwd));
+      } catch {
+        throw new ParseError("invalid patch input");
+      }
+    } else if (name === "find") {
+      if (args.some(arg => ["-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprintf"].includes(arg.text))) {
+        throw new ParseError("find selects targets at runtime");
+      }
+    } else if (name === "xargs") {
+      const tool = args.find(arg => !arg.text.startsWith("-") && !/^\d+$/.test(arg.text));
+      if (tool && !["echo", "cat", "printf", "ls", "wc"].includes(path.basename(tool.text))) {
+        throw new ParseError("xargs selects targets at runtime");
+      }
+    } else if (name === "truncate") {
+      add(operands(withoutValues(args, ["-s", "--size", "-r", "--reference"])));
     } else if (EVERY_OPERAND.has(name)) {
       add(operands(args));
     } else if (LAST_OPERAND.has(name)) {
       const t = args.findIndex((word) => word.text === "-t" || word.text === "--target-directory");
       add(t === -1 ? operands(args).slice(-1) : args.slice(t + 1, t + 2));
     } else if (IN_PLACE_EDITORS.has(name)) {
-      // Operands also hold the edit script and the backup suffix; the files are the ones that exist
-      // or have an unquoted wildcard; a quoted one, as in 's/a.*/b/', belongs to the script.
       if (args.some((word) => /^(-\w*i|--in-place)/.test(word.text))) {
         add(operands(args).filter((word) => {
           const file = resolveWord(word, ctx.cwd, known);
-          return file !== null && (fs.existsSync(file) || word.glob);
+          return !file || fs.existsSync(file) || word.glob;
         }));
       }
     } else if (name === "dd") {
       add(args.filter((w) => w.text.startsWith("of=")).map((w) => ({ ...w, text: w.text.slice(3) })));
     } else if (name === "git") {
-      add(gitOperands(args));
-      targets.push(...wholeTreeTargets(args.map((word) => word.text), ctx.cwd));
+      const git = gitCommand(args, ctx.cwd, known);
+      add(gitOperands(git.args, git.cwd), git.cwd, true);
+      const params = git.args.map(word => expand(word, git.cwd, known));
+      if (["stash", "clean", "reset", "apply"].includes(params[0]?.text) && params.some(arg => arg.dynamic)) {
+        throw new ParseError("unresolved Git arguments");
+      }
+      targets.push(...wholeTreeTargets(params.map(word => word.text), git.cwd));
     }
   }
   return targets;
 }
 
-function gitOperands(args) {
-  const sub = args.findIndex((word) => /^(mv|rm|restore|checkout)$/.test(word.text));
-  // Global options such as "-C dir" change where paths start; those are rare enough to skip.
-  if (sub !== 0) return [];
+function withoutValues(args, options) {
+  const result = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i].text === "--") return result.concat(args.slice(i));
+    if (options.includes(args[i].text)) i++;
+    else result.push(args[i]);
+  }
+  return result;
+}
+
+// Git's -C affects this command only, including repeated relative changes.
+function gitCommand(args, cwd, known) {
+  let i = 0;
+  while (i < args.length && args[i].text.startsWith("-")) {
+    const flag = args[i++];
+    if (flag.text.startsWith("-C")) {
+      const dir = flag.text === "-C" ? args[i++] : { ...flag, text: flag.text.slice(2) };
+      if (dir?.text !== "") cwd = dir && !dir.glob ? resolveWord(dir, cwd, known) : null;
+    } else if (flag.text === "-c" || flag.text === "--config-env") i++;
+  }
+  return { args: args.slice(i), cwd };
+}
+
+function gitOperands(args, cwd) {
   const rest = args.slice(1);
   const has = (option) => rest.some((word) => word.text === option);
-  switch (args[0].text) {
+  switch (args[0]?.text) {
     case "mv":
       return operands(rest);
     case "rm":
       return has("--cached") ? [] : operands(rest);
     case "restore":
-      return has("--staged") && !has("--worktree") ? [] : operands(rest);
-    default: {
-      // "git checkout name" switches branches; only paths after "--" are files.
+      if ((has("--staged") || has("-S")) && !has("--worktree") && !has("-W")) return [];
+      if (rest.some(w => w.text.startsWith("--pathspec-from-file"))) throw new ParseError("indirect Git paths");
+      return operands(withoutValues(rest, ["-s", "--source"]));
+    case "checkout": {
+      if (rest.some(w => w.text.startsWith("--pathspec-from-file"))) throw new ParseError("indirect Git paths");
       const dashes = rest.findIndex((word) => word.text === "--");
-      return dashes === -1 ? [] : rest.slice(dashes + 1);
+      if (dashes !== -1) return rest.slice(dashes + 1);
+      if (has("-b") || has("-B") || has("--orphan")) return [];
+      const files = operands(rest);
+      if (files.length > 1 && files[0].text === "HEAD") return files.slice(1);
+      if (files.length === 1 && cwd && !files[0].dynamic && !files[0].glob &&
+          !fs.existsSync(path.resolve(cwd, files[0].text))) return [];
+      return files;
     }
+    default: return [];
   }
 }
 
@@ -111,7 +191,8 @@ function wholeTreeTargets(args, cwd) {
       found = run(cwd, "diff", "--name-only", "-z", "HEAD", "--", ...paths);
       if (has("-u", "--include-untracked", "-a", "--all")) {
         const where = paths.length > 0 ? paths : [":/"];
-        found.push(...run(cwd, "ls-files", "-z", "--others", "--exclude-standard", "--full-name", "--", ...where));
+        const excludes = has("-a", "--all") ? [] : ["--exclude-standard"];
+        found.push(...run(cwd, "ls-files", "-z", "--others", ...excludes, "--full-name", "--", ...where));
       }
     } else {
       return [];
@@ -212,13 +293,14 @@ function expand(word, cwd, known) {
     if (name === "PWD") return cwd ?? whole;
     return Object.hasOwn(known, name) ? known[name] : whole;
   });
-  return { text, dynamic: /[$`]/.test(text) };
+  return { ...word, text, dynamic: /[$`]/.test(text) };
 }
 
 // null when the path cannot be known, such as "$FILE" or a relative path after "cd $DIR".
 function resolveWord(word, cwd, known) {
-  const text = nativePath(expand(word, cwd, known).text);
-  if (text === "" || /^[$`]/.test(text)) return null;
+  const resolved = expand(word, cwd, known);
+  if (resolved.dynamic || !resolved.text) return null;
+  const text = nativePath(resolved.text);
   if (text === "~" || text.startsWith("~/")) return path.join(os.homedir(), text.slice(1));
   if (path.isAbsolute(text)) return path.normalize(text);
   return cwd === null ? null : path.resolve(cwd, text);

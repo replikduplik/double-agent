@@ -24,7 +24,7 @@ test("a fresh install copies the rules, writes the hooks and AGENTS.md", () => {
     assert.ok(fs.existsSync(path.join(root, ".codex/double-agent", file)), file);
   }
   assert.ok(!fs.existsSync(path.join(root, ".codex/double-agent/hooks")), "Claude's hooks are not copied");
-  assert.deepEqual(Object.keys(hooks()), ["SessionStart", "UserPromptSubmit", "PreToolUse"]);
+  assert.deepEqual(Object.keys(hooks()), ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse"]);
   assert.match(hooks().PreToolUse[0].hooks[0].command, /\.codex\/double-agent\/codex\/guard\.js/);
   assert.doesNotMatch(read(".codex/hooks.json"), /\{\{plugin\}\}/);
   assert.equal(read("AGENTS.md"), AGENTS_LINE + "\n");
@@ -43,6 +43,23 @@ test("running it again replaces the copy and leaves the hooks as they are", () =
   assert.equal(read(".codex/hooks.json"), before);
   assert.equal(hooksChanged, false, "Codex does not ask to trust them again");
   assert.equal(read("AGENTS.md"), AGENTS_LINE + "\n");
+});
+
+test("upgrading adds the post check once alongside existing project hooks", () => {
+  installCodex(root);
+  const previous = hooks();
+  const own = { hooks: [{ type: "command", command: "echo done" }] };
+  previous.PostToolUse = [own];
+  fs.writeFileSync(path.join(root, ".codex/hooks.json"), JSON.stringify({ hooks: previous }));
+  assert.equal(installCodex(root).hooksChanged, true);
+  assert.deepEqual(hooks().PreToolUse, previous.PreToolUse);
+  assert.deepEqual(hooks().PostToolUse[0], own);
+  assert.equal(hooks().PostToolUse.length, 2);
+  assert.equal(hooks().PostToolUse[1].hooks[0].command, previous.PreToolUse[0].hooks[0].command);
+  assert.equal(installCodex(root).hooksChanged, false);
+  for (const file of ["change-check.js", "patch-targets.js", "glob-targets.js"]) {
+    assert.ok(read(".codex/double-agent/core/" + file));
+  }
 });
 
 test("hooks the project already has are kept", () => {

@@ -248,6 +248,7 @@ test("the build role cannot write briefs and decisions from the shell", () => {
   fs.mkdirSync(path.join(root, "project", "briefs"));
   fs.writeFileSync(path.join(root, "project", "briefs", "a.md"), "x");
   for (const command of [
+    "echo 1 > $UNKNOWN",
     "echo 1 > project/decisions/001.md",
     "echo 1 >> project/briefs/a.md",
     "cat > project/briefs/b.md <<'EOF'\nit's text\nEOF",
@@ -293,7 +294,6 @@ test("the build role keeps its normal commands", () => {
     "git checkout feat/x",
     "git restore --staged project/briefs/a.md",
     "git commit -m 'docs: explain > project/briefs/a.md'",
-    "echo 1 > $UNKNOWN",
     "mkdir -p docs/plans",
   ]) {
     assert.equal(shellDenied(command), false, command);
@@ -716,4 +716,80 @@ test("a failed Git inspection blocks while an empty successful inspection allows
   assert.equal(shellDenied("git clean -qfd"), true);
   assert.equal(shellDenied("git clean --no-dry-run -fd"), true);
   assert.equal(fs.readFileSync(path.join(root, "project", "note.md"), "utf8"), "draft");
+});
+
+test("Claude reports a protected change even after a failed command and leaves the file alone", () => {
+  setRole("idea");
+  const input = { tool_name: "Bash", tool_use_id: "sample", tool_input: { command: "npm test" } };
+  const invoke = hook_event_name => {
+    const r = run("guard-area.js", { ...input, hook_event_name });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout && JSON.parse(r.stdout);
+  };
+  assert.equal(invoke("PreToolUse"), "");
+  fs.writeFileSync(path.join(root, "project", "notes.md"), "allowed");
+  assert.equal(invoke("PostToolUse"), "");
+  assert.equal(invoke("PreToolUse"), "");
+  const file = path.join(root, "app.js");
+  fs.writeFileSync(file, "changed");
+  const result = invoke("PostToolUseFailure");
+  assert.equal(result.continue, false);
+  assert.match(result.stopReason, /app.js/);
+  assert.match(result.stopReason, /Session paused.*no more tool calls, including reads/);
+  const retry = run("guard-area.js", { ...input, tool_input: { command: "touch app.js" } });
+  assert.equal(JSON.parse(retry.stdout).hookSpecificOutput.permissionDecisionReason, result.stopReason);
+  assert.equal(shellDenied("cat project/status.md"), true);
+  say("I will review it.");
+  assert.equal(shellDenied("cat project/status.md"), false);
+  assert.equal(fs.readFileSync(file, "utf8"), "changed");
+});
+
+test("staging and committing an existing file do not count as edits to it", () => {
+  git("init", "-q");
+  commit("project/status.md", "docs: status");
+  status("existing edits\n");
+  fs.writeFileSync(path.join(root, "project", "draft.md"), "preserve me");
+  const call = { tool_name: "Bash", tool_use_id: "staging", tool_input: { command: "git add project/status.md" } };
+  for (const hook_event_name of ["PreToolUse", "PostToolUse"]) {
+    if (hook_event_name === "PostToolUse") {
+      git("add", "project/status.md");
+      git("commit", "-qm", "docs: update status");
+    }
+    const r = run("guard-area.js", { ...call, hook_event_name });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, "");
+  }
+});
+
+test("idea reports both sides of a rename while ignoring Git output and existing edits", () => {
+  git("init", "-q");
+  commit("app.js", "feat: start");
+  setRole("idea");
+  fs.writeFileSync(path.join(root, ".gitignore"), "output.log\n");
+  fs.writeFileSync(path.join(root, "app.js"), "unfinished");
+  const call = { tool_name: "Bash", tool_use_id: "rename", tool_input: { command: "npm test" } };
+  const invoke = hook_event_name => {
+    const result = run("guard-area.js", { ...call, hook_event_name });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout && JSON.parse(result.stdout);
+  };
+  assert.equal(invoke("PreToolUse"), "");
+  fs.writeFileSync(path.join(root, "output.log"), "test output");
+  assert.equal(invoke("PostToolUse"), "");
+  assert.equal(invoke("PreToolUse"), "");
+  fs.renameSync(path.join(root, "app.js"), path.join(root, "new.js"));
+  const result = invoke("PostToolUse");
+  assert.equal(result.continue, false);
+  assert.match(result.stopReason, /app\.js/);
+  assert.match(result.stopReason, /new\.js/);
+  assert.equal(fs.readFileSync(path.join(root, "new.js"), "utf8"), "unfinished");
+});
+
+test("stash --all includes ignored drafts in the preview", () => {
+  git("init", "-q");
+  commit("project/status.md", "docs: status");
+  fs.writeFileSync(path.join(root, ".gitignore"), "project/draft.md\n");
+  fs.writeFileSync(path.join(root, "project", "draft.md"), "draft");
+  assert.equal(shellDenied("git stash -u"), false);
+  assert.equal(shellDenied("git stash --all"), true);
 });

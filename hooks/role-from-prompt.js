@@ -5,7 +5,8 @@
 const fs = require("node:fs");
 
 try {
-  const { readRecord, writeRole } = require("./role-store.js");
+  const store = require("./role-store.js");
+  const { resume } = require("../core/change-check.js");
   const { roleText } = require("../core/role-text.js");
   const { roleFromPrefix } = require("../core/role-switch.js");
   const { usesLayout } = require("../core/guard.js");
@@ -14,10 +15,11 @@ try {
   const { role: prefixRole, word } = roleFromPrefix(input.prompt) ?? {};
 
   if (usesLayout(process.env.CLAUDE_PROJECT_DIR)) {
-    const current = readRecord(input.session_id);
+    if (input.prompt?.trim()) resume(store, input.session_id);
+    const current = store.readRecord(input.session_id);
     const role = prefixRole ?? current.role;
     if (role !== current.role || current.isNew) {
-      writeRole(input.session_id, role);
+      store.writeRole(input.session_id, role);
       const how = prefixRole
         ? `with the "${word}:" prefix; the rest of the message is their request`
         : "with the button above the prompt";

@@ -3,12 +3,13 @@
 // guard error here blocks instead (exit code 2); the reminder is only a nudge and never blocks.
 const path = require("node:path");
 const { findViolation, realPath, shellTargets } = require("../core/guard.js");
+const { pauseReason, beforeTool, afterTool } = require("../core/change-check.js");
 const { wikiReminder } = require("../core/wiki-reminder.js");
 const { roleText } = require("../core/role-text.js");
 const { recentAction } = require("./answer.js");
 const { applyAction } = require("./handover.js");
 const { codexHome, findRoot, readInput, store } = require("./common.js");
-const { patchTargets } = require("./patch-targets.js");
+const { patchTargets } = require("../core/patch-targets.js");
 
 const SHELL_TOOLS = new Set(["Bash", "exec_command", "shell"]);
 // The copy of double-agent in the project and the hooks that run it. Codex runs a changed script
@@ -22,13 +23,21 @@ try {
   if (found) {
     const root = realPath(found);
     const roles = store(root);
-    const role = applyAction(recentAction(input), roles, root, input.session_id);
+    if (input.hook_event_name === "PostToolUse") {
+      const reason = afterTool(input, root, roles);
+      if (reason) console.log(JSON.stringify({ decision: "block", reason: "double-agent: " + reason }));
+      return;
+    }
+    const paused = pauseReason(roles, input.session_id);
+    const role = !paused && applyAction(recentAction(input), roles, root, input.session_id);
     let additionalContext;
     if (role && role !== roles.readRole(input.session_id)) {
       additionalContext = `double-agent: switched to the ${role} agent with the user's answer.\n\n${roleText(role)}`;
       roles.writeRole(input.session_id, role);
     }
-    const reason = check(input, root, roles) ?? reminder(input, root, roles);
+    const monitored = SHELL_TOOLS.has(input.tool_name) || input.tool_name === "apply_patch";
+    const reason = paused ?? check(input, root, roles) ?? reminder(input, root, roles) ??
+      (monitored ? beforeTool(input, root, roles) : null);
     if (reason) {
       console.log(
         JSON.stringify({

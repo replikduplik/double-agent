@@ -1,0 +1,96 @@
+// Compare protected files around each supported tool call. Store only relative
+// names and metadata outside the checkout. Never restore or stage user files.
+const { spawnSync } = require("node:child_process");
+const { createHash } = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+const { protectedPath } = require("./guard.js");
+
+function listFiles(root, role) {
+  if (role === "idea") {
+    const git = spawnSync("git", ["--no-optional-locks", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "."],
+      { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, timeout: 5000 });
+    if (git.status === 0 && !git.error) return git.stdout.split("\0").filter(Boolean).map(file => path.normalize(file));
+    if (git.error || fs.existsSync(path.join(root, ".git"))) throw new Error("cannot list protected files");
+  }
+  // Include ignored briefs. Without Git, skip dependencies and repository internals.
+  const files = [];
+  function walk(dir) {
+    for (const item of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+      if (item.name === ".git" || item.name === "node_modules") continue;
+      const file = path.join(dir, item.name);
+      if (!protectedPath(role, file)) continue;
+      if (item.isDirectory()) walk(file);
+      else files.push(file);
+    }
+  }
+  walk("");
+  return files;
+}
+
+function snapshot(root, role) {
+  const entries = new Map();
+  for (const file of listFiles(root, role)) {
+    if (!protectedPath(role, file)) continue;
+    const stat = fs.lstatSync(path.join(root, file), { bigint: true, throwIfNoEntry: false });
+    if (stat && !stat.isDirectory()) entries.set(file, [stat.size, stat.mtimeNs, stat.ctimeNs, stat.ino].join(":"));
+  }
+  return entries;
+}
+
+// Use the same protected store as role records. A failed or interrupted tool
+// may leave a snapshot behind, covered by the store's existing age cleanup.
+function stateFile(store, session, kind, id = "") {
+  const key = createHash("sha256").update(JSON.stringify([session, id])).digest("hex");
+  return store.sessionFile("roles", kind + "-" + key);
+}
+
+function resume(store, session) {
+  fs.rmSync(stateFile(store, session, "paused"), { force: true });
+}
+
+function pauseReason(store, session) {
+  const paused = stateFile(store, session, "paused");
+  if (fs.existsSync(paused)) return fs.readFileSync(paused, "utf8");
+}
+
+function beforeTool(input, root, store) {
+  if (!input.tool_use_id) return;
+  const role = store.readRole(input.session_id);
+  const file = stateFile(store, input.session_id, "before", input.tool_use_id);
+  const entries = [...snapshot(root, role)];
+  fs.mkdirSync(store.rolesDir(), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ role, entries }), { mode: 0o600 });
+}
+
+function afterTool(input, root, store) {
+  if (!input.tool_use_id) return;
+  const file = stateFile(store, input.session_id, "before", input.tool_use_id);
+  if (!fs.existsSync(file)) return;
+  let reason;
+  try {
+    const { role, entries } = JSON.parse(fs.readFileSync(file, "utf8"));
+    reason = compare(root, role, entries);
+  } catch {
+    reason = "Could not verify protected files after the tool ran. Ask the user to review the changes.";
+  }
+  if (reason) {
+    reason = "Session paused. Make no more tool calls, including reads. " + reason +
+      " Report this in your final reply and wait for the user. Do not undo changes or offer a role switch.";
+    fs.writeFileSync(stateFile(store, input.session_id, "paused"), reason, { mode: 0o600 });
+  }
+  fs.rmSync(file, { force: true });
+  return reason;
+}
+
+function compare(root, role, entries) {
+  const before = new Map(entries);
+  const after = snapshot(root, role);
+  const changed = [...new Set([...before.keys(), ...after.keys()])].filter(name => before.get(name) !== after.get(name));
+  if (!changed.length) return;
+  const names = changed.slice(0, 10).map(name => JSON.stringify(name)).join(", ");
+  const more = changed.length > 10 ? ` and ${changed.length - 10} more` : "";
+  return `Protected files changed during a ${role} tool call: ${names}${more}.`;
+}
+
+module.exports = { pauseReason, beforeTool, afterTool, resume };

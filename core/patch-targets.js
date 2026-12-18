@@ -7,6 +7,7 @@
 //   +hello world
 //   *** End Patch
 const path = require("node:path");
+const { nativePath } = require("./shell.js");
 
 const FILE_LINE = /^\*\*\* (Add File|Update File|Delete File|Move to): (.+)$/;
 
@@ -17,7 +18,7 @@ function patchTargets(patch, cwd) {
   const targets = [];
   for (const line of lines) {
     const match = FILE_LINE.exec(line);
-    if (match) targets.push(path.resolve(cwd, match[2].trim()));
+    if (match) targets.push(path.resolve(cwd, nativePath(match[2].trim())));
   }
   if (targets.length === 0) throw new Error("the patch names no file");
   return targets;

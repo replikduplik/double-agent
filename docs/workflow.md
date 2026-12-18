@@ -4,6 +4,12 @@ What happens at each step, which file is written, who writes it and what it look
 
 One example runs through the whole page: making deleted to-dos recoverable.
 
+## When a write stops
+
+If a write target is unclear, give the agent the exact file path. The role rules still apply. If a script changes a protected brief during a build, the agent reports the path and waits for your next message. Review the change before deciding what to keep. The agent never rolls it back automatically.
+
+This check compares local file metadata around supported calls when both events have a matching ID. It can flag edits made by another process. It can miss background changes and ignored source files.
+
 ## The full round
 
 ```mermaid

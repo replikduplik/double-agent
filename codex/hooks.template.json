@@ -8,6 +8,9 @@
     ],
     "PreToolUse": [
       { "hooks": [{ "type": "command", "command": "node \"$(git rev-parse --show-toplevel)/{{plugin}}/codex/guard.js\"", "timeout": 30 }] }
+    ],
+    "PostToolUse": [
+      { "matcher": "Bash|exec_command|shell|apply_patch", "hooks": [{ "type": "command", "command": "node \"$(git rev-parse --show-toplevel)/{{plugin}}/codex/guard.js\"", "timeout": 30 }] }
     ]
   }
 }
