@@ -115,6 +115,8 @@ In Codex, rerun the installation command to update. Codex asks you to trust the 
 
 This is an early personal project. Ideas and bug reports are welcome. See [how double-agent was tested](https://replikduplik.github.io/double-agent/tests.html).
 
+When Git cannot list the files a guarded command would change, the guard stops the command. It also stops unsupported options in `git apply` and `git clean` previews. In Codex, recognized writes to the session records are blocked in both roles.
+
 The write checks help prevent mistakes. They cannot see every change a script or external tool makes. Don’t rely on them as a security boundary.
 
 ## Development

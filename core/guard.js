@@ -5,9 +5,9 @@ const { ParseError } = require("./shell.js");
 const { writeTargets } = require("./write-targets.js");
 
 // The files a shell command writes, or the reason it is blocked when it cannot be read.
-function shellTargets(command, cwd, root) {
+function shellTargets(command, cwd, root, variables = {}) {
   try {
-    return { targets: writeTargets(command, cwd, { CLAUDE_PROJECT_DIR: root }) };
+    return { targets: writeTargets(command, cwd, { CLAUDE_PROJECT_DIR: root, ...variables }) };
   } catch (err) {
     if (!(err instanceof ParseError)) throw err;
     return { reason: `The command could not be read (${err.message}). Split it into simpler commands.` };
@@ -15,10 +15,16 @@ function shellTargets(command, cwd, root) {
 }
 
 // Returns why the role may not write one of the targets, or null.
-function findViolation({ role, targets, root, rolesDir }) {
+function findViolation({ role, targets, root, rolesDir, sessionsDir }) {
   const roles = realPath(rolesDir);
+  const sessions = sessionsDir && realPath(sessionsDir);
   for (const target of targets) {
     const file = realPath(target);
+    // The transcript can supply a role choice. Protect its directory and
+    // ancestors even when the target is outside the project.
+    if (sessions && (contains(sessions, file) || contains(file, sessions))) {
+      return "Codex session records are read-only for both roles.";
+    }
     if (file === roles || file.startsWith(roles + path.sep)) {
       return "Only the user can change the role.";
     }
@@ -43,6 +49,11 @@ function findViolation({ role, targets, root, rolesDir }) {
     }
   }
   return null;
+}
+
+function contains(parent, child) {
+  const relative = path.relative(parent, child);
+  return relative !== ".." && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative);
 }
 
 // Resolves symlinks even when the last parts of the path do not exist yet.

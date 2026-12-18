@@ -95,41 +95,32 @@ function wholeTreeTargets(args, cwd) {
   const has = (...options) => rest.some((arg) => options.includes(arg));
   let found;
   if (sub === "clean") {
-    if (has("-n", "--dry-run")) return [];
-    // The same clean as a dry run: drop -f and -i, which may sit inside "-fdx".
-    const flags = rest
-      .filter((arg) => !["--force", "--interactive"].includes(arg))
-      .map((arg) => (/^-[a-zA-Z]+$/.test(arg) ? arg.replace(/[fi]/g, "") : arg))
-      .filter((arg) => arg !== "-");
-    found = run(cwd, "clean", "-n", ...flags).map((line) => line.replace(/^Would (?:remove|skip repository) /, ""));
+    found = cleanPreview(cwd, rest);
     return found.map((file) => path.resolve(cwd, file));
   }
   if (sub === "stash") {
     const [action = "push", ...more] = rest;
     if (action === "pop" || action === "apply") {
       const ref = more.find((arg) => !arg.startsWith("-"));
-      found = run(cwd, "stash", "show", "--name-only", "--include-untracked", ...(ref ? [ref] : []));
+      found = run(cwd, "stash", "show", "--name-only", "-z", "--include-untracked", ...(ref ? [ref] : []));
     } else if (action === "push" || action === "save" || action.startsWith("-")) {
       const dashes = rest.indexOf("--");
       const paths = dashes === -1 ? [] : rest.slice(dashes + 1);
       // Let Git resolve paths from cwd. An unrestricted stash includes the whole
       // repository (:/), even from a subfolder, without a Windows drive prefix.
-      found = run(cwd, "diff", "HEAD", "--name-only", "--", ...paths);
+      found = run(cwd, "diff", "--name-only", "-z", "HEAD", "--", ...paths);
       if (has("-u", "--include-untracked", "-a", "--all")) {
         const where = paths.length > 0 ? paths : [":/"];
-        found.push(...run(cwd, "ls-files", "--others", "--exclude-standard", "--full-name", "--", ...where));
+        found.push(...run(cwd, "ls-files", "-z", "--others", "--exclude-standard", "--full-name", "--", ...where));
       }
     } else {
       return [];
     }
   } else if (sub === "reset" && has("--hard", "--merge", "--keep")) {
     const commit = rest.find((arg) => !arg.startsWith("-"));
-    found = run(cwd, "diff", "--name-only", commit ?? "HEAD");
+    found = run(cwd, "diff", "--name-only", "-z", commit ?? "HEAD", "--");
   } else if (sub === "apply") {
-    if (has("--cached", "--check", "--stat", "--numstat", "--summary")) return [];
-    const patches = rest.filter((arg) => !arg.startsWith("-"));
-    if (patches.length === 0) throw new ParseError("git apply reads its patch from the input; give it as a file");
-    return run(cwd, "apply", "--numstat", ...rest).map((line) => path.resolve(cwd, line.split("\t")[2] ?? ""));
+    found = patchPreview(cwd, rest);
   } else {
     return [];
   }
@@ -140,11 +131,72 @@ function wholeTreeTargets(args, cwd) {
   return found.map((file) => path.join(root, file));
 }
 
-// Lines of a git command's output; none outside a repository. A folder that is not known blocks.
+// Construct previews from known options. Never let caller flags turn a
+// preview into a write, silence the file list or create an auxiliary file.
+function cleanPreview(cwd, args) {
+  const flags = [], paths = [];
+  let dryRun = false;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--") {
+      paths.push(...args.slice(i + 1));
+      break;
+    }
+    if (!arg.startsWith("-")) paths.push(arg);
+    else if (arg === "--dry-run") dryRun = true;
+    else if (["--force", "--interactive", "--quiet"].includes(arg)) continue;
+    else if (/^-[dfinqxX]+$/.test(arg)) {
+      if (arg.includes("n")) dryRun = true;
+      for (const flag of arg.slice(1)) if ("dxX".includes(flag)) flags.push("-" + flag);
+    } else if ((arg === "-e" || arg === "--exclude") && i + 1 < args.length) {
+      flags.push("--exclude=" + args[++i]);
+    } else if (arg.startsWith("--exclude=")) flags.push(arg);
+    else throw new ParseError("unsupported git clean option");
+  }
+  if (dryRun) return [];
+  return run(cwd, "clean", "-n", ...flags, "--", ...paths).map((line) => {
+    const file = /^Would (?:remove|skip repository) (.+)$/.exec(line)?.[1];
+    if (!file || file.startsWith('"')) throw new ParseError("unexpected git clean output");
+    return file;
+  });
+}
+
+function patchPreview(cwd, args) {
+  const flags = [], patches = [];
+  let preview = false, apply = false;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--") {
+      patches.push(...args.slice(i + 1));
+      break;
+    }
+    if (!arg.startsWith("-")) patches.push(arg);
+    else if (arg === "--apply") apply = true;
+    else if (["--check", "--stat", "--numstat", "--summary"].includes(arg)) preview = true;
+    else if (["--cached", "--index", "-3", "--3way", "-v", "--verbose", "-q", "--quiet"].includes(arg)) continue;
+    else if (["-R", "--reverse", "--recount", "--unidiff-zero", "--binary"].includes(arg) ||
+             /^-p\d+$/.test(arg) || /^--(directory|include|exclude|whitespace)=/.test(arg)) flags.push(arg);
+    else throw new ParseError("unsupported git apply option");
+  }
+  if (preview && !apply) return [];
+  if (!patches.length || patches.includes("-")) throw new ParseError("give git apply a patch file");
+  return run(cwd, "apply", "--numstat", "-z", ...flags, "--", ...patches).map((entry) => {
+    const file = /^(?:\d+|-)\t(?:\d+|-)\t(.+)$/s.exec(entry)?.[1];
+    if (!file) throw new ParseError("unexpected git apply output");
+    return file;
+  });
+}
+
+// An unsuccessful inspection is never evidence that no files would change.
 function run(cwd, ...args) {
   if (cwd === null) throw new ParseError("the folder of this git command is not known");
-  const result = spawnSync("git", ["-c", "core.quotePath=false", ...args], { cwd, encoding: "utf8" });
-  return result.status === 0 ? result.stdout.split(/\r?\n/).filter(Boolean) : [];
+  const result = spawnSync("git", ["--no-optional-locks", "-c", "core.quotePath=false", ...args], {
+    cwd, encoding: "utf8", env: { ...process.env, LC_ALL: "C" },
+  });
+  if (result.error || result.status !== 0) throw new ParseError(`git ${args[0]} inspection failed`);
+  if (args[0] === "clean" || args[0] === "rev-parse") return result.stdout.split(/\r?\n/).filter(Boolean);
+  if (result.stdout && !result.stdout.endsWith("\0")) throw new ParseError("incomplete Git file list");
+  return result.stdout.split("\0").filter(Boolean);
 }
 
 function operands(args) {

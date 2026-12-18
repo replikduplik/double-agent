@@ -7,7 +7,7 @@ const { wikiReminder } = require("../core/wiki-reminder.js");
 const { roleText } = require("../core/role-text.js");
 const { recentAction } = require("./answer.js");
 const { applyAction } = require("./handover.js");
-const { findRoot, readInput, store } = require("./common.js");
+const { codexHome, findRoot, readInput, store } = require("./common.js");
 const { patchTargets } = require("./patch-targets.js");
 
 const SHELL_TOOLS = new Set(["Bash", "exec_command", "shell"]);
@@ -53,13 +53,16 @@ function check(input, root, roles) {
   if (input.tool_name === "apply_patch") {
     targets = patchTargets(input.tool_input.command, input.cwd);
   } else if (SHELL_TOOLS.has(input.tool_name)) {
-    const result = shellTargets(input.tool_input.command, input.cwd, root);
+    const result = shellTargets(input.tool_input.command, input.cwd, root, { CODEX_HOME: codexHome });
     if (result.reason) return result.reason;
     targets = result.targets;
   } else {
     return null; // other tools write no project files
   }
-  return ownFile(targets, root) ?? findViolation({ role: roles.readRole(input.session_id), targets, root, rolesDir: roles.rolesDir() });
+  return ownFile(targets, root) ?? findViolation({
+    role: roles.readRole(input.session_id), targets, root, rolesDir: roles.rolesDir(),
+    sessionsDir: path.join(codexHome, "sessions"),
+  });
 }
 
 function reminder(input, root, roles) {

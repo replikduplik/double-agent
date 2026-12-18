@@ -154,7 +154,15 @@ function sessionContext({ root, source, sessionId, store }) {
     for (const file of LINKED_FOLDERS.flatMap((folder) => markdownFiles(path.join(root, folder)))) {
       for (const [, link] of fs.readFileSync(file, "utf8").matchAll(/\]\(([^)\s#]+\.md)(?:#[^)]*)?\)/g)) {
         if (/^[a-z]+:/i.test(link)) continue;
-        if (!fs.existsSync(path.resolve(path.dirname(file), decodeURI(link)))) {
+        let decoded;
+        try {
+          decoded = decodeURI(link);
+        } catch (error) {
+          if (!(error instanceof URIError)) throw error;
+          broken.push(`${projectPath(file)} has a malformed link: ${link}`);
+          continue;
+        }
+        if (!fs.existsSync(path.resolve(path.dirname(file), decoded))) {
           broken.push(`${projectPath(file)} links to a missing file: ${link}`);
         }
       }

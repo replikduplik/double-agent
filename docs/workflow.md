@@ -61,7 +61,7 @@ Codex delivers a new chat’s request as a tool result. For a local idea chat, t
 
 After the brief, choose `Switch to build` to continue in the same chat. Choosing a new session keeps the original chat in idea. When a chat creation tool is available, the agent opens a new chat in the same folder and asks it to build the named brief, starting with the next phase. Otherwise it gives you a message to paste into a new chat.
 
-In Codex, the agent waits for your choice. A reply can arrive while the turn is still running. Before a tool runs, the hook can read up to 64 KiB from the end of the current local session file. It checks the latest user event against the session, turn, question and offered option. It stores only the role and sends no transcript text. If the switch is unconfirmed, start your next message with `idea:` or `build:`.
+In Codex, the agent waits for your choice. A reply can arrive while the turn is still running. Before a tool runs, the hook can read up to 64 KiB from the end of the current local session file. It checks the latest user event against the session, turn, question and offered option. It sends no transcript text. Both roles can read session records. The guard blocks recognized writes to the local sessions folder. If the switch is unconfirmed, start your next message with `idea:` or `build:`.
 
 ### What each step leaves behind
 
@@ -140,6 +140,7 @@ A small to-do list library with add, toggle and filter by tag.
 ```
 - ◆ Each open brief and question is one line in exactly this form. The session start script looks for `- [ ] [Title](briefs/….md)` and `- [ ] [Title](../docs/questions/….md)`; anything else is not announced.
 - A short note after the link says where a brief stands, such as `: phase 1 done, phase 2 next`. After the final phase, the note changes to `awaiting user acceptance`. A new session announces it with the title even if no commit was made.
+- If a local Markdown link has invalid percent encoding, startup reports the link and continues with the role and the open work.
 - ◆ 30 lines at most, otherwise you get a warning.
 - ◆ "Waiting to be tested" holds checks of work you accepted that can only be done later, on a device or with a key the agent does not have. The brief closes anyway; each line links to it and goes once you have checked it. A new session hears only how many there are.
 - Only the present: no history and no list of finished work.

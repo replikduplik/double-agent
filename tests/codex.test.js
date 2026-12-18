@@ -420,3 +420,35 @@ test("a fresh chat announces work awaiting acceptance separately from deferred c
   assert.doesNotMatch(accepted, /Open briefs:\n- Tags/);
   assert.match(accepted, /1 check\(s\) of accepted work/);
 });
+
+test("Codex protects session records across roles and leaves reads available", () => {
+  const sessions = path.join(home, "sessions");
+  const record = path.join(sessions, "current.jsonl");
+  fs.mkdirSync(sessions, { recursive: true });
+  const alias = path.join(root, "project", "wiki");
+  fs.symlinkSync(sessions, alias, process.platform === "win32" ? "junction" : "dir");
+  for (const role of ["build", "idea"]) {
+    say(role + ": start");
+    assert.equal(decide("apply_patch", add(record)), "deny");
+    assert.equal(decide("apply_patch", add("project/wiki/current.jsonl")), "deny");
+    assert.equal(decide("exec_command", 'echo note >> "$CODEX_HOME/sessions/current.jsonl"'), "deny");
+    assert.equal(decide("Bash", 'mv "$CODEX_HOME" backup'), "deny");
+    assert.equal(decide("shell", 'cat "$CODEX_HOME/sessions/current.jsonl"'), "allow");
+    assert.equal(decide("apply_patch", add(path.join(home, "sessions-copy", "log"))), "allow");
+  }
+});
+
+test("Codex keeps the active role and brief when a local link is malformed", () => {
+  say("idea: start");
+  fs.writeFileSync(path.join(root, "project", "status.md"),
+    "## Open briefs\n- [ ] [Tags](briefs/tags.md)\n[Progress](100%.md)\n");
+  const r = run("session-start.js", { source: "resume" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /You are now the idea agent/);
+  assert.match(r.stdout, /Tags: project\/briefs\/tags.md/);
+  assert.match(r.stdout, /malformed link: 100%\.md/);
+});
+
+test("a failed Git inspection denies a Codex shell operation", () => {
+  assert.equal(decide("exec_command", "git apply missing.patch"), "deny");
+});

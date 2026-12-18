@@ -666,3 +666,54 @@ test("a Claude handover keeps the original guard until the user switches here", 
     assert.equal(denied(file), false);
   }
 });
+
+test("malformed links warn without losing the role, open work or later checks", () => {
+  status("## Open briefs\n- [ ] [Tags](briefs/tags.md)\n");
+  fs.mkdirSync(path.join(root, "docs", "plans"), { recursive: true });
+  fs.writeFileSync(path.join(root, "docs", "plans", "100%.md"), "");
+  fs.writeFileSync(path.join(root, "docs", "plans", "plan.md"),
+    "[bad](100%.md) [encoded](100%25.md) [missing](later.md)");
+  const out = start();
+  assert.match(out.systemMessage, /docs\/plans\/plan.md has a malformed link: 100%\.md/);
+  assert.doesNotMatch(out.systemMessage, /100%25/);
+  assert.match(out.systemMessage, /missing file: later.md/);
+  assert.match(out.hookSpecificOutput.additionalContext, /You are the build agent/);
+  assert.match(out.hookSpecificOutput.additionalContext, /Tags: project\/briefs\/tags.md/);
+});
+
+test("Git previews leave both the working file and the index untouched", () => {
+  git("init", "-q");
+  commit("project/briefs/sample.md", "docs: sample");
+  const file = path.join(root, "project", "briefs", "sample.md");
+  const original = fs.readFileSync(file);
+  fs.appendFileSync(file, "change\n");
+  const diff = spawnSync("git", ["diff"], { cwd: root });
+  assert.equal(diff.status, 0);
+  fs.writeFileSync(file, original);
+  fs.writeFileSync(path.join(root, "sample.patch"), diff.stdout);
+  const index = path.join(root, ".git", "index");
+  const before = fs.readFileSync(index);
+  for (const flags of ["--apply", "--stat --apply", "--index --apply", "--build-fake-ancestor=extra"]) {
+    assert.equal(shellDenied("git apply " + flags + " sample.patch"), true, flags);
+    assert.deepEqual(fs.readFileSync(file), original);
+    assert.deepEqual(fs.readFileSync(index), before);
+    assert.equal(fs.existsSync(path.join(root, "extra")), false);
+  }
+  setRole("idea");
+  assert.equal(shellDenied("git apply sample.patch"), false);
+  assert.deepEqual(fs.readFileSync(file), original);
+  assert.deepEqual(fs.readFileSync(index), before);
+});
+
+test("a failed Git inspection blocks while an empty successful inspection allows", () => {
+  git("init", "-q");
+  commit("project/status.md", "docs: status");
+  assert.equal(shellDenied("git stash"), false);
+  assert.equal(shellDenied("git reset --hard missing-revision"), true);
+  assert.equal(shellDenied("git stash pop"), true);
+  assert.equal(shellDenied("git apply missing.patch"), true);
+  fs.writeFileSync(path.join(root, "project", "note.md"), "draft");
+  assert.equal(shellDenied("git clean -qfd"), true);
+  assert.equal(shellDenied("git clean --no-dry-run -fd"), true);
+  assert.equal(fs.readFileSync(path.join(root, "project", "note.md"), "utf8"), "draft");
+});
