@@ -87,7 +87,7 @@ function roleStore({ dataDir, projectDir, dataDirName = "the data folder" }) {
       const folder = path.dirname(sessionFile(kind, "any"));
       if (!fs.existsSync(folder)) continue;
       for (const name of fs.readdirSync(folder)) {
-        if (kind === "roles" && !/^(?:before|paused|handover)-[a-f0-9]{64}$/.test(name)) continue;
+        if (kind === "roles" && !/^(?:before|paused|handover|acceptance|brief)-[a-f0-9]{64}$/.test(name)) continue;
         const file = path.join(folder, name);
         const stat = fs.statSync(file, { throwIfNoEntry: false });
         if (stat && stat.mtimeMs < oldest) fs.rmSync(file, { force: true });

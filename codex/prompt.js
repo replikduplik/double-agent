@@ -1,6 +1,8 @@
 // UserPromptSubmit for Codex: switches the role when the message starts with "idea:" or "build:",
 // or on a role choice in a numbered or structured desktop reply.
 const { desktopChoice } = require("./answer.js");
+const { rememberChoice } = require("../core/brief-handover.js");
+const { recordAcceptance } = require("../core/acceptance.js");
 const { resume } = require("../core/change-check.js");
 const { roleText } = require("../core/role-text.js");
 const { classifyPrefix, diagnosticContext, roleFromAnswer } = require("../core/role-switch.js");
@@ -14,6 +16,8 @@ try {
   if (root) {
     const roles = store(root);
     if (input.prompt?.trim()) resume(roles, input.session_id);
+    const acceptance = recordAcceptance(input, root, roles);
+    if (acceptance) console.log(acceptance);
     const prefix = classifyPrefix(input.prompt);
     const current = roles.readForPrompt(input.session_id, prefix?.role);
     if (prefix?.diagnostic) {
@@ -21,7 +25,9 @@ try {
       return;
     }
     const text = typeof input.prompt === "string" ? input.prompt.trim() : "";
-    const answered = desktopChoice(text)?.role ?? roleFromAnswer(text.replace(/^\d+\\?\.\s*/, ""));
+    const selection = desktopChoice(text);
+    rememberChoice(roles, root, input.session_id, selection?.write, selection?.callId);
+    const answered = selection?.role ?? roleFromAnswer(text.replace(/^\d+\\?\.\s*/, ""));
     const role = prefix?.role ?? answered;
     if (role && role !== current.role) {
       roles.writeRole(input.session_id, role);

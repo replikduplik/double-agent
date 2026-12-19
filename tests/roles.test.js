@@ -650,6 +650,23 @@ function answer(text, extra = {}) {
   return r.stdout === "" ? null : JSON.parse(r.stdout);
 }
 
+test("Claude delivers the Idea dialog separately from Build acceptance and handover", () => {
+  const instructions = JSON.parse(say("idea: edit a task")).hookSpecificOutput.additionalContext;
+  assert.match(instructions, /AskUserQuestion/);
+  const question = "Write the edit task brief?";
+  const labels = ["Write and commit the brief", "Write the brief only", "Keep editing"];
+  assert.ok(instructions.includes(labels.map(label => "`" + label + "`").join(", ")));
+  const options = labels.map(label => ({ label }));
+  for (const { label } of options) {
+    assert.ok(instructions.includes(label));
+    assert.equal(answer(label, {
+      tool_use_id: "idea-summary", tool_input: { questions: [{ question, options }] },
+      tool_response: { answers: { [question]: label } },
+    }), null);
+    assert.equal(denied("todo.js"), true);
+  }
+});
+
 test("Claude keeps the current role when multiple switch answers arrive together", () => {
   const batch = answers => answer("", { tool_response: { answers } });
   assert.equal(batch({ first: "Switch to idea", second: "Switch to build" }), null);
@@ -883,4 +900,75 @@ test("the row above the prompt repeats the rules of core word for word", () => {
     assert.ok(lines.includes(`const OPEN_ITEM = /${OPEN_ITEM.source}/${OPEN_ITEM.flags}`), "OPEN_ITEM from core/session-context.js");
     assert.ok(lines.includes(`const savedName = (projectDir: string) => ${body}`), "savedName from core/role-store.js");
   }
+});
+
+test("Claude keeps a brief unchecked until accepted and consumes acceptance on closure", () => {
+  const row = "- [ ] [Counts](briefs/counts.md): awaiting user acceptance";
+  const title = "## Open briefs\n";
+  status(title + row + "\n");
+  const edit = { tool_name: "Edit", tool_input: { file_path: "project/status.md", old_string: row, new_string: "" } };
+  const blocked = () => denied("project/status.md", edit);
+  say("commit it");
+  assert.equal(blocked(), true);
+  assert.equal(denied("project/status.md", { tool_name: "Write", tool_input: { file_path: "project/status.md", content: title + row } }), false);
+  assert.equal(denied("project/status.md", { tool_name: "Write", tool_input: { file_path: "project/status.md", content: title + "## Done\n" + row } }), true);
+  assert.match(say("I tested it, it works."), /counts\.md/);
+  const call = { ...edit, tool_use_id: "close" };
+  assert.equal(run("guard-area.js", { ...call, hook_event_name: "PreToolUse" }).stdout, "");
+  status(title);
+  assert.equal(run("guard-area.js", { ...call, hook_event_name: "PostToolUse" }).stdout, "");
+  status(title + row);
+  assert.equal(blocked(), true);
+});
+
+test("Claude checks the actual pending title and selection before closing a brief", () => {
+  const one = "- [ ] [Counts](briefs/counts.md): awaiting user acceptance";
+  const two = "- [ ] [Tags](briefs/tags.md)";
+  const options = ["Accept and close brief", "Keep editing"].map(label => ({ label }));
+  const question = "Counts — accept this work?";
+  const ask = (label, id, title = question) => answer("", {
+    tool_use_id: id,
+    tool_input: { questions: [{ question: title, options }] },
+    tool_response: { answers: { [title]: label } },
+  });
+  const close = row => denied("project/status.md", {
+    tool_name: "Edit", tool_input: { file_path: "project/status.md", old_string: row, new_string: "" },
+  });
+  status("## Open briefs\n" + one + "\n" + two);
+  say("Looks great!");
+  assert.equal(close(one), true);
+  ask(options[0].label, "mismatch", "Tags — accept this work?");
+  assert.equal(close(two), true);
+  ask(options[1].label, "edit");
+  assert.equal(close(one), true);
+  assert.match(ask(options[0].label, "accept").hookSpecificOutput.additionalContext, /accepted only/);
+  assert.equal(close(one), false);
+  assert.equal(close(two), true);
+  ask(options[1].label, "changed");
+  assert.equal(close(one), true);
+});
+
+test("Claude blocks the handover offer before the requested brief commit", () => {
+  const config = JSON.parse(fs.readFileSync(path.join(hooks, "hooks.json"), "utf8"));
+  assert.ok(config.hooks.PreToolUse.some(h => h.matcher.includes("AskUserQuestion") && h.hooks[0].args[0].endsWith("/guard-area.js")));
+  git("init", "-q");
+  setRole("idea");
+  const question = "Write Counts?";
+  const options = ["Write and commit the brief", "Write the brief only", "Keep editing"].map(label => ({ label }));
+  answer(options[0].label, {
+    tool_use_id: "commit", tool_input: { questions: [{ question, options }] },
+    tool_response: { answers: { [question]: options[0].label } },
+  });
+  status("## Open briefs\n- [ ] [Counts](briefs/counts.md)\n");
+  const ask = () => run("guard-area.js", {
+    tool_name: "AskUserQuestion", hook_event_name: "PreToolUse", tool_use_id: "build",
+    tool_input: { questions: [{ question: "Next?", options: [{ label: "Switch to build" }, { label: "New session" }] }] },
+  });
+  const blocked = JSON.parse(ask().stdout).hookSpecificOutput;
+  assert.equal(blocked.permissionDecision, "deny");
+  assert.match(blocked.permissionDecisionReason, /Stay in Idea/);
+  commit("project/briefs/counts.md", "brief");
+  const ready = ask();
+  assert.equal(ready.status, 0, ready.stderr);
+  assert.equal(ready.stdout, "");
 });

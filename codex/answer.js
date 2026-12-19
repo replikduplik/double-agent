@@ -2,6 +2,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { roleFromPrefix, roleFromAnswer } = require("../core/role-switch.js");
 const { codexHome } = require("./common.js");
+const { writeChoice } = require("../core/brief-handover.js");
+const { isBriefAnswer, briefChoice } = require("../core/acceptance.js");
 
 // The desktop app can deliver several answers together. Only the selected
 // answer may change the role, never the title, option list or surrounding text.
@@ -20,10 +22,14 @@ function desktopChoice(text, includeNewSession = false) {
       if (typeof callId !== "string" || !callId || !Number.isSafeInteger(index) || index < 0) return;
       const role = roleFromAnswer(item.answer);
       const newSession = includeNewSession && /^(?:Yeni oturum aç|Open a new session|New idea session)$/i.test(item.answer);
-      if (!role && !newSession) continue;
+      const write = writeChoice(item.answer);
+      if (write && answers.length !== 1) return;
+      const brief = isBriefAnswer(item.answer);
+      if (brief && (!includeNewSession || answers.length !== 1)) return;
+      if (!role && !newSession && !brief && !write) continue;
       if (newSession && answers.length !== 1) return;
       if (selected) return;
-      selected = { role, callId, index, question: item.question, answer: item.answer };
+      selected = { role, write, callId, index, question: item.question, answer: item.answer };
     }
     return selected;
   } catch {
@@ -35,7 +41,7 @@ function desktopChoice(text, includeNewSession = false) {
 // Mid-turn replies may reach the agent without a new UserPromptSubmit.
 // Use only the tail of the hook-supplied session file. Never search for a
 // transcript, persist text, or pass transcript contents on to the model.
-function recentAction({ transcript_path: file, session_id: session, turn_id: turn }) {
+function sessionTail({ transcript_path: file, session_id: session, turn_id: turn }) {
   if (!file || !session || !turn) return;
   try {
     const real = fs.realpathSync(file);
@@ -52,6 +58,17 @@ function recentAction({ transcript_path: file, session_id: session, turn_id: tur
     } finally {
       fs.closeSync(fd);
     }
+    return text;
+  } catch {
+    return;
+  }
+}
+
+function recentAction(input) {
+  const { session_id: session, turn_id: turn } = input;
+  const text = sessionTail(input);
+  if (!text) return;
+  try {
     if (!text.includes("<send_user_message_question_reply>") && !text.includes("<codex_delegation>")) return;
     // Work backwards from the latest user event. A later message, a turn
     // boundary, a partial record or a missing question invalidates the match.
@@ -82,10 +99,22 @@ function recentAction({ transcript_path: file, session_id: session, turn_id: tur
       }
       if (choice && type === "response_item" && p.type === "function_call" && p.call_id === choice.callId) {
         if (p.name !== "request_user_input_async") return;
-        const question = JSON.parse(p.arguments).questions[choice.index];
+        const questions = JSON.parse(p.arguments).questions;
+        const question = questions[choice.index];
         if (question?.title !== choice.question || !Array.isArray(question.options) || !question.options.includes(choice.answer)) return;
+        if (choice.write && questions.length === 1) return { write: choice.write, callId: choice.callId };
         if (choice.role) return { role: choice.role };
-        if (created && question.options.length === 2 && question.options.includes("Switch to idea")) return { created };
+        if (isBriefAnswer(choice.answer)) {
+          if (questions.length !== 1) return;
+          const brief = briefChoice(question.title, question.options, choice.answer, choice.callId);
+          if (brief) return { brief };
+          return;
+        }
+        // Older dialogs have just the two destinations. Only the explicit
+        // new-session reply can reach this branch, never the opt-out.
+        const destinations = question.options.filter(o => o !== "Şimdilik geçme" && o !== "Not now");
+        if (created && question.options.length <= 3 && destinations.length === 2 &&
+            destinations.some(o => roleFromAnswer(o) === "idea")) return { created };
         return;
       }
     }
@@ -104,4 +133,4 @@ function createdIdeaThread(item) {
   if (result.hostId === "local" && typeof result.threadId === "string" && /^[\w-]+$/.test(result.threadId)) return result.threadId;
 }
 
-module.exports = { desktopChoice, recentAction };
+module.exports = { desktopChoice, recentAction, sessionTail };

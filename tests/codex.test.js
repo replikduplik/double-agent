@@ -113,6 +113,20 @@ function reply(...answers) {
   return "<send_user_message_question_reply>\n" + JSON.stringify(answers) + "\n</send_user_message_question_reply>\n";
 }
 
+test("Codex delivers the Idea dialog and neither choice switches roles or accepts a build", () => {
+  const row = "- [ ] [Counts](briefs/counts.md): awaiting user acceptance";
+  setBriefs(row);
+  const instructions = say("idea: edit task text");
+  assert.match(instructions, /request_user_input_async/);
+  const options = ["Brief’i yaz ve commit et", "Sadece brief’i yaz", "Düzenlemeye devam et"];
+  assert.ok(instructions.includes(options.map(label => "`" + label + "`").join(", ")));
+  for (const label of options) {
+    assert.equal(say(reply({ ...choice(label), question: "Görev metni brief’i yazılsın mı?" })), "");
+    assert.equal(decide("apply_patch", add("todo.js")), "deny");
+    assert.equal(decide("apply_patch", changeBrief(row)), "deny");
+  }
+});
+
 test("desktop replies switch both ways, including a batch with one role choice", () => {
   assert.match(say(reply(choice("Switch to idea"))), /switched to the idea agent/);
   assert.equal(decide("apply_patch", add("todo.js")), "deny");
@@ -140,16 +154,17 @@ test("only an unambiguous role answer in a complete question reply switches", ()
 });
 
 // Simulate the next tool in a turn where UserPromptSubmit never saw the answer.
-function questionLog(answer) {
+function questionLog(answer, title, options) {
   const folder = path.join(home, "sessions");
   fs.mkdirSync(folder, { recursive: true });
   const file = path.join(folder, "rollout-test-01a27b3e-d9b6.jsonl");
   const selected = choice(answer);
+  if (title) selected.question = title;
   const question = {
     type: "response_item",
     payload: {
       type: "function_call", name: "request_user_input_async", call_id: "call_test",
-      arguments: JSON.stringify({ questions: [{ title: selected.question, options: [answer, "New session"] }] }),
+      arguments: JSON.stringify({ questions: [{ title: selected.question, options: options ?? [answer, "New session"] }] }),
     },
   };
   const event = {
@@ -377,6 +392,28 @@ test("a verified new idea chat receives its role once while the source stays in 
   assert.equal(decide("apply_patch", decision, { session_id: child }), "deny");
 });
 
+test("a three-option handover honors only the selected destination", () => {
+  const { send, receive, question, event, created } = ideaHandover();
+  const args = JSON.parse(question.payload.arguments);
+  args.questions[0].options.push("Şimdilik geçme");
+  question.payload.arguments = JSON.stringify(args);
+  const part = event.payload.item.content[0];
+  part.text = reply(choice("Şimdilik geçme"));
+  send(question, event, created);
+  assert.equal(receive(), "");
+  assert.equal(say(part.text), "");
+  assert.equal(decide("apply_patch", add("project/decisions/test.md")), "deny");
+  args.questions[0].options[2] = "Unexpected option";
+  question.payload.arguments = JSON.stringify(args);
+  part.text = reply(choice("Yeni oturum aç"));
+  send();
+  assert.equal(receive(), "");
+  args.questions[0].options[2] = "Şimdilik geçme";
+  question.payload.arguments = JSON.stringify(args);
+  send();
+  assert.match(receive(), /switched to the idea agent/);
+});
+
 test("an agent prefix, unverified selection or failed creation cannot authorize a new role", () => {
   const { send, receive, question, event, created } = ideaHandover();
   for (const lines of [[created], [question, created], [event, created], [question, created, event],
@@ -518,4 +555,180 @@ test("Codex retains an old idea session through cleanup and pasted diagnostics",
   assert.match(say("build: fix TS2304"), /switched to the build agent/);
   assert.match(say("idea: [WARN] check failed"), /Stay in the build role/);
   assert.equal(decide("apply_patch", add("app.js")), "allow");
+});
+
+const firstBrief = "- [ ] [Counts](briefs/counts.md)";
+const secondBrief = "- [ ] [Priority](briefs/priority.md)";
+const pendingBrief = firstBrief + " — kullanıcı kabulü bekleniyor";
+const setBriefs = (...lines) => fs.writeFileSync(path.join(root, "project/status.md"), ["## Open briefs", ...lines, ""].join("\n"));
+const changeBrief = (line, ...added) => patch("*** Update File: project/status.md", "@@", "-" + line, ...added.map(s => "+" + s));
+
+test("Codex allows progress but not a premature close, even in a combined script", () => {
+  setBriefs(firstBrief, secondBrief);
+  assert.equal(decide("apply_patch", changeBrief(firstBrief, pendingBrief)), "allow");
+  assert.equal(decide("apply_patch", changeBrief(firstBrief, firstBrief.replace("[ ]", "[x]"))), "deny");
+  assert.equal(decide("apply_patch", changeBrief(firstBrief)), "deny");
+  assert.equal(decide("exec_command", "cat project/status.md; git status --short"), "allow");
+  assert.equal(decide("exec_command", "python3 - <<'PY'\nfrom pathlib import Path\np=Path('project/status.md')\np.write_text('done')\nPY"), "deny");
+  assert.equal(decide("exec_command", "echo done > project/status.md"), "deny");
+  assert.equal(decide("apply_patch", patch("*** Delete File: project/status.md")), "deny");
+});
+
+test("only the single pending brief can close on an explicit reply, in that turn", () => {
+  setBriefs(pendingBrief, secondBrief);
+  for (const prompt of ["commit et", "denedim", "denedim, çalışıyor ama eksik", "örnek: denedim, çalışıyor", "tests passed"]) {
+    say(prompt);
+    assert.equal(decide("apply_patch", changeBrief(pendingBrief)), "deny");
+  }
+  assert.match(say("Denedim, çalışıyor ama henüz commit etme."), /counts\.md/);
+  assert.match(say("Denedim, çalışıyor. Henüz commit etme."), /counts\.md/);
+  assert.equal(decide("apply_patch", changeBrief(pendingBrief)), "allow");
+  assert.equal(decide("apply_patch", changeBrief(secondBrief)), "deny");
+  assert.equal(decide("apply_patch", changeBrief(pendingBrief), { turn_id: "t2" }), "deny");
+  assert.equal(decide("apply_patch", changeBrief(pendingBrief), { session_id: "other" }), "deny");
+  say("commit et");
+  assert.equal(decide("apply_patch", changeBrief(pendingBrief)), "deny");
+});
+
+test("ambiguous replies ask for a name and never accept multiple briefs", () => {
+  const other = secondBrief + ": awaiting user acceptance";
+  for (const rows of [[firstBrief, secondBrief], [pendingBrief, other]]) {
+    setBriefs(...rows);
+    assert.match(say("Denedim, çalışıyor."), /Ask which brief/);
+    assert.equal(decide("apply_patch", changeBrief(rows[0])), "deny");
+    assert.match(say("Kabul ediyorum: Priority"), /priority\.md/);
+    assert.equal(decide("apply_patch", changeBrief(rows[1])), "allow");
+    assert.equal(decide("apply_patch", changeBrief(rows[0])), "deny");
+  }
+});
+
+test("Codex pauses after an opaque tool closes a brief without acceptance", () => {
+  setBriefs(pendingBrief);
+  const call = { tool_name: "exec_command", tool_input: { command: "node update.js" }, tool_use_id: "opaque" };
+  const pre = run("guard.js", { ...call, hook_event_name: "PreToolUse" });
+  assert.equal(pre.status, 0, pre.stderr);
+  assert.equal(pre.stdout, "");
+  setBriefs();
+  const post = run("guard.js", { ...call, hook_event_name: "PostToolUse" });
+  assert.match(JSON.parse(post.stdout).reason, /without user acceptance/);
+  assert.equal(decide("exec_command", "git status"), "deny");
+  assert.equal(fs.readFileSync(path.join(root, "project/status.md"), "utf8"), "## Open briefs\n");
+});
+
+test("Codex accepts just the pending brief named in the verified question, once", () => {
+  setBriefs(pendingBrief, secondBrief);
+  say("Tam istediğim gibi.");
+  const options = ["Kabul et ve brief’i kapat", "Düzenlemeye devam et"];
+  const { file, question, event, write } = questionLog(options[0], "Counts işini kabul ediyor musun?", options);
+  const check = (row, extra = {}) => decide("apply_patch", changeBrief(row), { transcript_path: file, ...extra });
+  write(question);
+  assert.equal(check(pendingBrief), "deny");
+  write(question, event);
+  assert.equal(check(pendingBrief, { turn_id: "t2" }), "deny");
+  const call = { tool_name: "apply_patch", tool_input: { command: changeBrief(pendingBrief) }, transcript_path: file, tool_use_id: "accept" };
+  const before = run("guard.js", { ...call, hook_event_name: "PreToolUse" });
+  assert.equal(before.status, 0, before.stderr);
+  assert.match(JSON.parse(before.stdout).hookSpecificOutput.additionalContext, /accepted only.*counts.md/);
+  assert.equal(check(secondBrief), "deny");
+  setBriefs(secondBrief);
+  const after = run("guard.js", { ...call, hook_event_name: "PostToolUse" });
+  assert.equal(after.status, 0, after.stderr);
+  assert.equal(after.stdout, "");
+  setBriefs(pendingBrief, secondBrief);
+  assert.equal(check(pendingBrief), "deny");
+});
+
+test("praise, an unmatched reply, a wrong title or keep editing cannot close a Codex brief", () => {
+  setBriefs(pendingBrief, secondBrief);
+  say("Looks great");
+  const opts = ["Accept and close brief", "Keep editing"];
+  for (const [title, answer, options] of [
+    ["Counts", opts[1], opts], ["Priority", opts[0], opts], ["Unknown", opts[0], opts],
+    ["Counts", opts[0], [opts[0], "Other"]],
+  ]) {
+    const { file, question, event, write } = questionLog(answer, title + " — accept this work?", options);
+    write(event);
+    assert.equal(decide("apply_patch", changeBrief(pendingBrief), { transcript_path: file }), "deny");
+    write(question, event);
+    for (const row of [pendingBrief, secondBrief]) {
+      assert.equal(decide("apply_patch", changeBrief(row), { transcript_path: file }), "deny");
+    }
+  }
+});
+
+test("Codex blocks the Build dialog after failed staging and verifies the retry", () => {
+  const git = (...args) => {
+    const result = spawnSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", ...args], { cwd: root });
+    assert.equal(result.status, 0, result.stderr.toString());
+  };
+  git("init", "-q");
+  git("add", "project/status.md");
+  git("commit", "-qm", "base");
+  say("idea: counts");
+  const options = ["Brief’i yaz ve commit et", "Sadece brief’i yaz", "Düzenlemeye devam et"];
+  const { file, question, event, write } = questionLog(options[0], "Counts?", options);
+  write(question, event);
+  const transcript_path = file;
+  assert.equal(decide("Bash", "git status --short", { transcript_path }), "allow");
+  fs.mkdirSync(path.join(root, "project/briefs"));
+  fs.writeFileSync(path.join(root, "project/briefs/counts.md"), "# Counts\n");
+  setBriefs(firstBrief);
+  const ask = (options, extra = {}) => decide("request_user_input_async", "", {
+    tool_input: { questions: [{ title: "Next?", options }] }, transcript_path, ...extra,
+  });
+  const build = ["Switch to build (Recommended)", "Open a new session"];
+  assert.equal(ask(build), "deny");
+  assert.equal(ask(["Review", "Stop"]), "allow");
+  // The user retries with the draft already on disk.
+  say(reply({ ...choice(options[0]), questionItemId: JSON.stringify(["request_user_input_async", "call_retry", 0]) }));
+  write();
+  git("add", "project");
+  assert.equal(ask(build), "deny");
+  git("commit", "-qm", "brief");
+  assert.equal(ask(build), "allow");
+});
+
+test("Codex also checks a prompt-delivered choice and respects write-only approval", () => {
+  say("idea: counts");
+  const ask = () => decide("request_user_input_async", "", {
+    tool_input: { questions: [{ title: "Next?", options: ["Switch to build", "Open a new session"] }] },
+  });
+  say(reply(choice("Write and commit the brief")));
+  setBriefs(firstBrief);
+  assert.equal(ask(), "deny");
+  say(reply({ ...choice("Write the brief only"), questionItemId: JSON.stringify(["request_user_input_async", "call_second", 0]) }));
+  assert.equal(ask(), "allow");
+});
+
+test("Stop reminds once about an unanswered Codex timeout and sends no question text", () => {
+  const { file, question, event, write } = questionLog("Not now", "Build search?", ["Switch to build", "Open a new session", "Not now"]);
+  const output = (id, text) => ({ type: "response_item", payload: { type: "function_call_output", call_id: id, output: text } });
+  const wait = { type: "response_item", payload: { type: "function_call", name: "sleep", call_id: "wait", arguments: '{"duration_ms":120000}' } };
+  const elapsed = output("wait", "Wall time: 120 seconds\nSleep completed.");
+  const turn = { type: "event_msg", payload: { ...event.payload, item: { type: "Extension", kind: "clock.sleep", id: "wait", durationMs: 120000 } } };
+  const items = [question, output("call_test", '{"accepted":true}'), wait, turn, elapsed];
+  const stop = (extra = {}) => {
+    const r = run("stop.js", { hook_event_name: "Stop", transcript_path: file, ...extra });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout && JSON.parse(r.stdout);
+  };
+  write(...items);
+  const reminder = stop();
+  assert.equal(reminder.decision, "block");
+  assert.match(reminder.reason, /original question and all numbered options/);
+  assert.doesNotMatch(reminder.reason, /Build search|Switch to build/);
+  assert.equal(stop({ stop_hook_active: true }), "");
+  assert.equal(stop({ turn_id: "other" }), "");
+  assert.equal(stop({ last_assistant_message: "Build search?\n1. Switch to build\n2. Open a new session\n3. Not now" }), "");
+  assert.equal(stop({ last_assistant_message: "Build search?" }).decision, "block");
+  write(...items, event);
+  assert.equal(stop(), "");
+  write(...items.slice(0, -1), output("wait", "Interrupted"));
+  assert.equal(stop(), "");
+  write(...items.slice(0, -1), output("unrelated", "Sleep completed."));
+  assert.equal(stop(), "");
+  question.payload.arguments = JSON.stringify({ questions: [{ title: "Which folder?" }] });
+  write(...items);
+  assert.equal(stop().decision, "block");
+  assert.equal(stop({ last_assistant_message: "Which folder?" }), "");
 });

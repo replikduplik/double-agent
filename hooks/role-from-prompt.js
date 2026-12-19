@@ -6,6 +6,7 @@ const fs = require("node:fs");
 
 try {
   const store = require("./role-store.js");
+  const { recordAcceptance } = require("../core/acceptance.js");
   const { resume } = require("../core/change-check.js");
   const { roleText } = require("../core/role-text.js");
   const { classifyPrefix, diagnosticContext } = require("../core/role-switch.js");
@@ -18,7 +19,7 @@ try {
     if (input.prompt?.trim()) resume(store, input.session_id);
     const current = store.readForPrompt(input.session_id, prefixRole);
     const role = prefixRole ?? current.role;
-    const guidance = diagnostic ? diagnosticContext(role) : "";
+    const guidance = recordAcceptance(input, process.env.CLAUDE_PROJECT_DIR, store) ?? (diagnostic ? diagnosticContext(role) : "");
     if (role !== current.role || current.isNew) {
       store.writeRole(input.session_id, role);
       const how = prefixRole

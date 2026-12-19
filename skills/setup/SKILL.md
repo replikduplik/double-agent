@@ -8,6 +8,8 @@ Set up double-agent in the folder this session was started in, for Claude Code, 
 
 The installer command is `node "<plugin>/install.js"`, where the plugin folder is two levels above this file. If that folder has no `install.js`, as in the project's copy under `.codex/double-agent/`, the command is `pnpm dlx github:replikduplik/double-agent`, or `npx --allow-git=root github:replikduplik/double-agent` if the user has npm but not pnpm.
 
+For every choice dialog, call request_user_input_async in Codex or AskUserQuestion in Claude Code first, even if no wait tool is available. If the question tool is unavailable or fails to open, ask in chat. In Codex, put context in chat first. Use one short question and concise options with exact labels. If unanswered, call clock.sleep once with duration_ms 120000 when available. Never repeat the wait, poll, or use shell sleep. On reported skip or cancellation, stop the pending action without repeating the question. On unanswered timeout, end with one plain chat message containing the original question and every option numbered in order. Invite a later reply by exact label, or free text for an open question. Do not reopen the dialog, wait again or take action. Match a later answer only to the latest unanswered question in this chat. Clarify ambiguous replies. Silence and defaults grant nothing.
+
 ## 1. Look first, write nothing
 - If `project/status.md` already exists, the project is set up. If the user wants to add Codex, update its copy or install both tools, do only "Run the installer" in step 3. Otherwise say so and stop.
 - If `.codex/double-agent/` exists, the user has already run the installer and chose Codex; skip "Run the installer".

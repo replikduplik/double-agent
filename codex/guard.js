@@ -3,6 +3,8 @@
 // guard error here blocks instead (exit code 2); the reminder is only a nudge and never blocks.
 const path = require("node:path");
 const { findViolation, realPath, shellTargets } = require("../core/guard.js");
+const { rememberChoice, checkHandover } = require("../core/brief-handover.js");
+const { checkStatus, recordChoice } = require("../core/acceptance.js");
 const { pauseReason, beforeTool, afterTool } = require("../core/change-check.js");
 const { wikiReminder } = require("../core/wiki-reminder.js");
 const { roleText } = require("../core/role-text.js");
@@ -29,14 +31,16 @@ try {
       return;
     }
     const paused = pauseReason(roles, input.session_id);
-    const role = !paused && applyAction(recentAction(input), roles, root, input.session_id);
-    let additionalContext;
+    const action = paused ? undefined : recentAction(input);
+    rememberChoice(roles, root, input.session_id, action?.write, action?.callId);
+    const role = applyAction(action, roles, root, input.session_id);
+    let additionalContext = recordChoice(input, root, roles, action?.brief);
     if (role && role !== roles.readRole(input.session_id)) {
       additionalContext = `double-agent: switched to the ${role} agent with the user's answer.\n\n${roleText(role)}`;
       roles.writeRole(input.session_id, role);
     }
     const monitored = SHELL_TOOLS.has(input.tool_name) || input.tool_name === "apply_patch";
-    const reason = paused ?? check(input, root, roles) ?? reminder(input, root, roles) ??
+    const reason = paused ?? checkHandover(roles, root, input) ?? check(input, root, roles) ?? reminder(input, root, roles) ??
       (monitored ? beforeTool(input, root, roles) : null);
     if (reason) {
       console.log(
@@ -71,7 +75,7 @@ function check(input, root, roles) {
   return ownFile(targets, root) ?? findViolation({
     role: roles.readRole(input.session_id), targets, root, rolesDir: roles.rolesDir(),
     sessionsDir: path.join(codexHome, "sessions"),
-  });
+  }) ?? checkStatus(input, root, roles, targets);
 }
 
 function reminder(input, root, roles) {

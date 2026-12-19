@@ -32,8 +32,8 @@ sequenceDiagram
         Idea->>You: one question, two options at most
         You->>Idea: answer
     end
-    Idea->>You: summary, then "write and commit the brief?"
-    You->>Idea: yes
+    Idea->>You: summary and three choices for the brief
+    You->>Idea: Write and commit the brief
     Idea->>Project: writes decisions/001-soft-delete.md
     Idea->>Project: writes briefs/2026-12-14-restorable-delete.md
     Idea->>Project: adds the brief to "Open briefs" in status.md
@@ -67,9 +67,17 @@ If you ask build to write a decision, it offers `Switch to idea` or a new sessio
 
 Codex delivers a new chat’s request as a tool result. For a local idea chat, the original hook matches the choice to the app’s completed chat creation. The new hook checks the project and both chat IDs on its first tool call. A missing match leaves the role unchanged. Type `idea:` in the new chat if asked.
 
+If you chose **Write and commit the brief**, Idea checks the new commit for the brief and its open link in `project/status.md`. If staging, committing or verification fails, it reports the problem and stays in Idea. Where the host supports it, a sandbox block can trigger a permission request for the specific Git operation. The agent must respect a refusal. With active hooks that receive both the selection and the question, the plugin also checks Git before allowing the Build dialog. Write-only approval skips the commit check.
+
+The Build question also follows a verified commit of a draft from an earlier session. In Codex, a Stop hook can prompt the agent once if it missed the question. It checks the latest verification in the current session tail (up to 64 KiB) against Git. It cannot switch roles or open a chat on its own.
+
 After the brief, choose `Switch to build` to continue in the same chat. Choosing a new session keeps the original chat in idea. When a chat creation tool is available, the agent opens a new chat in the same folder and asks it to build the named brief, starting with the next phase. Otherwise it gives you a message to paste into a new chat.
 
 In Codex, the agent waits for your choice. A reply can arrive while the turn is still running. Before a tool runs, the hook can read up to 64 KiB from the end of the current local session file. It checks the latest user event against the session, turn, question and offered option. It sends no transcript text. Both roles can read session records. The guard blocks recognized writes to the local sessions folder. If the switch is unconfirmed, start your next message with `idea:` or `build:`.
+
+After the summary, choose **Write and commit the brief**, **Write the brief only** or **Keep editing**. Writing only saves the proposed files and status link without staging or committing. Keep editing lets you revise the summary before any files change. If you rule out a commit or Git cannot track these files, only the last two choices appear. Skipping or cancelling leaves the files untouched. When buttons are unavailable, the agent asks in chat. The later choice to switch to Build is separate.
+
+In Codex, the agent puts examples in chat and uses a short question for setup, brief approval, handover and acceptance. For an unanswered dialog it requests one wait of up to two minutes. If time runs out, the agent leaves the question and its numbered options in chat and ends the turn without acting. Reply later in the same chat with the exact option text, or type your answer for a question without options. For brief acceptance, use the named reply shown in the message. During handover choose **Not now** to stay in the current role immediately. The app can dismiss a dialog with Skip without notifying the agent, so the unanswered question may still appear in chat when the timer expires. A reported cancellation or **Not now** ends the question without a repeat. Silence never grants permission.
 
 ### What each step leaves behind
 
@@ -150,6 +158,9 @@ A small to-do list library with add, toggle and filter by tag.
 - A short note after the link says where a brief stands, such as `: phase 1 done, phase 2 next`. After the final phase, the note changes to `awaiting user acceptance`. A new session announces it with the title even if no commit was made.
 - If a local Markdown link has invalid percent encoding, startup reports the link and continues with the role and the open work.
 - ◆ 30 lines at most, otherwise you get a warning.
+- For positive feedback with unclear acceptance, Build asks about the pending brief by title. Choose **Accept and close brief** to close it or **Keep editing** to leave it open. Skipping leaves it open. A choice never authorizes a commit. Claude checks the question and selected label. Codex checks the matching question and reply in the current session and turn. If verification fails, use a named acceptance in chat.
+- The prompt hook recognizes direct replies such as `I accept` and `Denedim, çalışıyor`. With several open briefs, exactly one must carry the note `awaiting user acceptance` or `kullanıcı kabulü bekleniyor`. Otherwise the agent asks for the exact title or filename, for example `I accept: Search filter` or `Kabul ediyorum: Arama filtresi`. A commit request alone leaves all briefs open. Acceptance applies to one brief in the current project and session and expires on closure or the next prompt.
+- With active hooks, Edit, Write and direct apply_patch changes to the status file are checked before execution. While other open briefs need protection, use those tools for status updates. Recognized shell writes cannot be previewed and are refused. If a monitored script removes an open link unexpectedly, the agent pauses after the call and leaves the edits for review. Hooks cannot enforce these rules in a session that does not run them.
 - ◆ "Waiting to be tested" holds checks of work you accepted that can only be done later, on a device or with a key the agent does not have. The brief closes anyway; each line links to it and goes once you have checked it. A new session hears only how many there are.
 - Only the present: no history and no list of finished work.
 

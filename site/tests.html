@@ -24,7 +24,7 @@
 <section class="band" style="padding-top:0"><div class="in">
 <p class="snapshot">Version 0.1.2 · <time datetime="2026-12-19">19 December 2026</time></p>
 <div class="nums">
-<div><b>116</b><span>automated Node.js tests</span></div>
+<div><b>135</b><span>automated Node.js tests</span></div>
 <div><b>30+</b><span>trials in real sessions</span></div>
 <div><b>3</b><span>Claude models: Haiku, Sonnet and Opus</span></div>
 <div><b>2</b><span>tools: Claude Code and Codex</span></div>
@@ -62,6 +62,9 @@
 <li><b>A malformed link interrupted startup</b><span>Both tools now report the bad link and keep the role and open briefs. In one Claude trial the agent identified all three without opening a file.</span></li>
 <li><b>The status page fell behind</b><span>After a commit in a real project, it still said there was no code. A rule was added; two sample projects out of two then kept it current.</span></li>
 <li><b>A commit slipped past the wiki reminder</b><span>Codex committed by naming the files, which the reminder did not see. It now counts them, in both tools.</span></li>
+<li><b>Handover after a failed commit</b><span>A blocked Git operation left a brief uncommitted, yet Codex offered Build. Local tests now check that the offer waits for a verified commit when one was requested.</span></li>
+<li><b>Skip left Codex waiting</b><span>The dialog closed but the agent started another wait. In a live retest without a reply, Codex left the question and all three choices in chat after one two-minute wait and stopped. The Skip button still needs a separate retest.</span></li>
+<li><b>Closing a brief too early</b><span>Codex closed a brief before the user accepted it. Automated checks now cover early closure, explicit acceptance and ambiguous replies when several briefs are open. The original command was denied in a local replay.</span></li>
 <li><b>Committing without the checks</b><span>Told the work was tried and accepted, the build agent skipped the tests in four commits out of six. The commit rules now start with the checks; five out of five ran them.</span></li>
 <li><b>The installer printed an error when closed</b><span>Closing it at its question showed a stack trace. It now stops quietly and says nothing more was installed.</span></li>
 </ul></div></section>

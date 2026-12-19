@@ -3,6 +3,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { findViolation, realPath, shellTargets, usesLayout } = require("../core/guard.js");
 const store = require("./role-store.js");
+const { checkHandover } = require("../core/brief-handover.js");
+const { checkStatus } = require("../core/acceptance.js");
 const { pauseReason, beforeTool, afterTool } = require("../core/change-check.js");
 
 const input = JSON.parse(fs.readFileSync(0, "utf8"));
@@ -16,7 +18,9 @@ if (["PostToolUse", "PostToolUseFailure"].includes(input.hook_event_name)) {
     console.log(JSON.stringify({ continue: false, stopReason: notice, systemMessage: notice }));
   }
 } else if (usesLayout(root)) {
-  const reason = pauseReason(store, input.session_id) ?? check() ?? beforeTool(input, root, store);
+  const reason = pauseReason(store, input.session_id) ?? (input.tool_name === "AskUserQuestion"
+    ? checkHandover(store, root, input)
+    : check() ?? beforeTool(input, root, store));
   if (reason) {
     console.log(
       JSON.stringify({
@@ -39,5 +43,5 @@ function check() {
   } else {
     targets = [path.resolve(input.cwd, input.tool_input.file_path ?? input.tool_input.notebook_path)];
   }
-  return findViolation({ role: store.readRole(input.session_id), targets, root, rolesDir: store.rolesDir() });
+  return findViolation({ role: store.readRole(input.session_id), targets, root, rolesDir: store.rolesDir() }) ?? checkStatus(input, root, store, targets);
 }

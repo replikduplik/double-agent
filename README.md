@@ -23,9 +23,11 @@ You    idea: I want to restore deleted tasks.
 Agent  Should a deleted task ever disappear for good?
 You    No. Keep it in Trash until I restore it. Wrap up.
 Agent  Restore from Trash. No automatic cleanup.
-       Shall I write and commit the brief?
-You    Yes.
+       [Write and commit the brief]  [Write the brief only]  [Keep editing]
+You    Write and commit the brief.
 ```
+
+If you request a commit, the idea agent checks that it contains the brief and its open link before offering Build. If Git blocks the commit, the agent stays in Idea and reports the problem.
 
 Open a fresh session in the same project. The build agent picks up the brief.
 
@@ -37,7 +39,7 @@ Agent  Deleted tasks now appear in Trash. Restore puts them back
 You    Tried it. Works. Commit.
 ```
 
-Until you accept the work, the brief stays open. A new session can see that it is waiting for your review, even if all tests passed.
+Until you accept the work, the brief stays open. A new session can see that it is waiting for your review, even if all tests passed. If you say “Looks great” while a brief awaits review, the agent offers to close it or keep editing. Choosing to close it does not approve a commit. You can also reply `I accept` or `Denedim, çalışıyor` directly. If multiple briefs are open, only a single brief marked as awaiting acceptance can be inferred. To name one, use `I accept: Search filter` with its exact title or filename. Ask separately for a commit, in the same message or later.
 
 ## How it works
 
@@ -52,7 +54,7 @@ Both roles can read the whole project. The plugin checks where each role writes.
 
 Start a message with `idea:` or `build:` to switch roles. The choice stays with that session. For common diagnostic headers such as `build: error TS2304` or `build: error ts2304`, the agent is asked to explain the message in the current role. Use `build: fix TS2304` to switch and request a fix. For a small fix, just ask in a new session. No brief needed.
 
-If you ask build to record a decision or idea to edit code, the agent offers a choice. **Switch to idea** or **Switch to build** continues your request here. A new session keeps this chat in its original role and takes the request to a fresh chat in the same project. If the agent cannot open one, it gives you the first message to paste.
+If you ask build to record a decision or idea to edit code, the agent offers a choice. **Switch to idea** or **Switch to build** continues your request here. A new session keeps this chat in its original role and takes the request to a fresh chat in the same project. If the agent cannot open one, it gives you the first message to paste. In Codex, choose **Not now** to stay here without switching. The built-in Skip button can leave the agent waiting. After one unanswered two-minute wait, the agent leaves the question and numbered options in chat. Type the option text later in that chat.
 
 In Codex, if a choice disappears or the switch is unconfirmed, use the prefix. The Codex hook can check the last 64 KiB of the current local session to match a reply to its question. For a new local idea chat, each hook checks only its own session. An empty local file links the verified choice to that project and chat for two minutes. The hooks do not copy or send conversation text.
 

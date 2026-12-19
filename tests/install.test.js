@@ -20,11 +20,11 @@ const hooks = () => JSON.parse(read(".codex/hooks.json")).hooks;
 
 test("a fresh install copies the rules, writes the hooks and AGENTS.md", () => {
   const { written, ignored, hooksChanged } = installCodex(root);
-  for (const file of ["core/guard.js", "codex/guard.js", "codex/handover.js", "skills/handover.md", "skills/build/SKILL.md", "skills/build/plan.md", "skills/idea/write.md"]) {
+  for (const file of ["core/guard.js", "core/brief-handover.js", "core/verify-brief.js", "codex/guard.js", "codex/handover.js", "skills/handover.md", "skills/setup/SKILL.md", "skills/idea/SKILL.md", "skills/build/SKILL.md", "skills/build/plan.md", "skills/idea/write.md"]) {
     assert.ok(fs.existsSync(path.join(root, ".codex/double-agent", file)), file);
   }
   assert.ok(!fs.existsSync(path.join(root, ".codex/double-agent/hooks")), "Claude's hooks are not copied");
-  assert.deepEqual(Object.keys(hooks()), ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse"]);
+  assert.deepEqual(Object.keys(hooks()), ["SessionStart", "UserPromptSubmit", "PreToolUse", "Stop", "PostToolUse"]);
   assert.match(hooks().PreToolUse[0].hooks[0].command, /\.codex\/double-agent\/codex\/guard\.js/);
   assert.doesNotMatch(read(".codex/hooks.json"), /\{\{plugin\}\}/);
   assert.equal(read("AGENTS.md"), AGENTS_LINE + "\n");
@@ -69,7 +69,8 @@ test("hooks the project already has are kept", () => {
   installCodex(root);
   const result = JSON.parse(read(".codex/hooks.json"));
   assert.equal(result.other, 1);
-  assert.deepEqual(result.hooks.Stop, [own]);
+  assert.deepEqual(result.hooks.Stop[0], own);
+  assert.match(result.hooks.Stop[1].hooks[0].command, /stop\.js/);
   assert.equal(result.hooks.PreToolUse.length, 2);
   assert.deepEqual(result.hooks.PreToolUse[0], own);
 });
@@ -205,4 +206,12 @@ test("Both checks existing hooks before starting Claude and reports partial inst
     return run(...args);
   }), /Claude Code is installed.*Codex setup failed/);
   assert.equal(read(".codex/hooks.json"), "{");
+});
+
+test("existing Codex projects gain the fallback once without losing project rules", () => {
+  const previous = "Read CLAUDE.md before anything else; it holds this project's instructions.";
+  const updated = withAgentsLine(previous + "\r\n# Rules\r\n");
+  assert.equal(updated, AGENTS_LINE + "\r\n# Rules\r\n");
+  assert.equal(withAgentsLine(updated), updated);
+  assert.match(updated, /skills\/build\/SKILL.md/);
 });
