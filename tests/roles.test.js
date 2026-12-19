@@ -105,14 +105,22 @@ test("a prefix at the start of the message switches the role", () => {
   assert.equal(denied("src/app.js"), true);
 });
 
-test("a broken role file lets the message through with a warning", () => {
+test("Claude restores an invalid role only on an explicit prefix", () => {
   setRole("idea");
-  fs.writeFileSync(path.join(data, "roles", "s1"), "admin");
-  const out = JSON.parse(say("idea: next"));
-  assert.match(out.systemMessage, /role could not be read or changed \(unknown role: admin\)/);
-  assert.match(out.hookSpecificOutput.additionalContext, /Tell the user before anything else/);
-  // The guard still refuses to write while the role is unknown.
+  const file = path.join(data, "roles", "s1");
+  fs.writeFileSync(file, "admin");
+  const session = run("session-start.js", { source: "resume" });
+  assert.equal(session.status, 0, session.stderr);
+  assert.match(session.stdout, /Writes are blocked/);
+  const out = JSON.parse(say("build: error TS2304"));
+  assert.match(out.systemMessage, /type idea: or build:/);
+  assert.doesNotMatch(out.systemMessage, /admin/);
+  assert.match(answer("Switch to build").stopReason, /type idea: or build:/);
   assert.notEqual(run("guard-area.js", { tool_input: { file_path: "src/a.js" } }).status, 0);
+  assert.match(say("idea: next"), /You are now the idea agent/);
+  assert.equal(fs.readFileSync(file, "utf8"), "idea");
+  assert.equal(denied("src/a.js"), true);
+  assert.equal(denied("project/briefs/a.md"), false);
 });
 
 test("talking about the roles does not switch them", () => {
@@ -391,13 +399,19 @@ test("an unreadable command is blocked with a reason", () => {
   assert.equal(shellDenied("echo 'open"), true);
 });
 
-test("role files older than 90 days are dropped", () => {
+test("old sessions retain their role while temporary files expire", () => {
   setRole("idea", "old");
   setRole("idea", "recent");
   const past = new Date(Date.now() - 91 * 24 * 60 * 60 * 1000);
-  fs.utimesSync(path.join(data, "roles", "old"), past, past);
+  for (const name of ["old", "before-" + "a".repeat(64), "paused-" + "b".repeat(64), "handover-" + "c".repeat(64)]) {
+    const file = path.join(data, "roles", name);
+    if (name !== "old") fs.writeFileSync(file, "temporary");
+    fs.utimesSync(file, past, past);
+  }
   start();
-  assert.deepEqual(fs.readdirSync(path.join(data, "roles")), ["recent"]);
+  assert.deepEqual(fs.readdirSync(path.join(data, "roles")).sort(), ["old", "recent"]);
+  assert.equal(denied("app.js", { session_id: "old" }), true);
+  assert.equal(denied("app.js", { session_id: "fresh" }), false);
 });
 
 test("session start announces where a brief stands", () => {
@@ -435,7 +449,8 @@ test("session start announces open questions next to open briefs", () => {
   fs.writeFileSync(path.join(root, "docs", "questions", "q.md"), "");
   fs.writeFileSync(
     path.join(root, "project", "status.md"),
-    "## Open briefs\n- [ ] [Filter](briefs/a.md)\n\n## Open questions\n- [ ] [Trash limit](../docs/questions/q.md)\n- [x] [Answered](../docs/questions/q.md)\n",
+    "## Open briefs\n- [ ] [Filter](briefs/a.md)\n\n## Open questions\n- [ ] [Trash limit](../docs/questions/q.md)\n- [x] [Answered](../docs/questions/q.md)\n" +
+      "- [ ] [Outside](../../docs/questions/o.md)\n- [ ] [Above](../../../project/briefs/x.md)\n",
   );
   const out = start();
   assert.match(out.systemMessage, /1 open brief\(s\): Filter$/m);
@@ -635,13 +650,27 @@ function answer(text, extra = {}) {
   return r.stdout === "" ? null : JSON.parse(r.stdout);
 }
 
+test("Claude keeps the current role when multiple switch answers arrive together", () => {
+  const batch = answers => answer("", { tool_response: { answers } });
+  assert.equal(batch({ first: "Switch to idea", second: "Switch to build" }), null);
+  assert.equal(batch({ first: "Switch to idea", second: "Switch to idea" }), null);
+  assert.equal(denied("app.js"), false);
+  assert.ok(batch({ first: "Approved", second: "Switch to idea" }));
+  assert.equal(denied("app.js"), true);
+});
+
 test("picking the switch in a question changes the role and brings its instructions", () => {
   const toIdea = answer("Switch to idea");
   assert.match(toIdea.hookSpecificOutput.additionalContext, /You are now the idea agent/);
   assert.equal(denied("src/app.js"), true);
   assert.equal(answer("Switch to idea"), null);
+  for (const label of ["Switch to build (yes, continue)", "Switch to build ()", "Switch to build (Recommended) later", ["Switch to build"]]) {
+    assert.equal(answer(label), null);
+  }
+  assert.equal(denied("src/app.js"), true);
   assert.match(answer("Switch to build (Recommended)").hookSpecificOutput.additionalContext, /You are the build agent/);
   assert.equal(denied("src/app.js"), false);
+  assert.ok(answer("Switch to idea (Önerim)"));
 });
 
 test("other answers leave the role alone", () => {
@@ -792,4 +821,38 @@ test("stash --all includes ignored drafts in the preview", () => {
   fs.writeFileSync(path.join(root, "project", "draft.md"), "draft");
   assert.equal(shellDenied("git stash -u"), false);
   assert.equal(shellDenied("git stash --all"), true);
+});
+
+test("Claude explains diagnostics in the current role but accepts ordinary role requests", () => {
+  say("idea: review");
+  for (const line of ["build: error TS2304: missing name", "build: error ts2304", "build: Warn cS0103", "Build: [ERROR] failed", "build: app.ts(2,3): error TS1101", "build: src/a.c:1:2: warning: unused"]) {
+    const notice = JSON.parse(say(line));
+    assert.equal(notice.systemMessage, undefined);
+    assert.match(notice.hookSpecificOutput.additionalContext, /diagnostic.*Stay in the idea role/);
+    assert.match(notice.hookSpecificOutput.additionalContext, /Explain the error or warning/);
+  }
+  assert.equal(denied("app.js"), true);
+  assert.match(say("build: fix TS2304"), /switched to the build agent/);
+  assert.match(say("idea: warning: unexpected token"), /Stay in the build role/);
+  assert.match(say("idea: error CS0103 in Program.cs"), /Stay in the build role/);
+  assert.equal(denied("app.js"), false);
+  // Words that merely look like log levels still switch.
+  assert.match(say("idea: debug v2 endpoint"), /switched to the idea agent/);
+  assert.match(say("build: trace http2 timeouts"), /switched to the build agent/);
+  assert.match(say("idea: info page1 layout"), /switched to the idea agent/);
+  assert.match(say("build: error handling for v2"), /switched to the build agent/);
+});
+
+test("the row above the prompt repeats the rules of core word for word", () => {
+  const { ROLE_RECORD, savedName } = require("../core/role-store.js");
+  const { OPEN_ITEM } = require("../core/session-context.js");
+  const source = fs.readFileSync(path.join(hooks, "register.tsx"), "utf8");
+  const body = String(savedName).split("=>")[1].trim();
+  for (const ending of ["\n", "\r\n"]) {
+    const mod = source.replace(/\r?\n/g, ending);
+    const lines = mod.split(/\r?\n/);
+    assert.ok(mod.includes(`/${ROLE_RECORD.source}/${ROLE_RECORD.flags}.test(role)`), "ROLE_RECORD from core/role-store.js");
+    assert.ok(lines.includes(`const OPEN_ITEM = /${OPEN_ITEM.source}/${OPEN_ITEM.flags}`), "OPEN_ITEM from core/session-context.js");
+    assert.ok(lines.includes(`const savedName = (projectDir: string) => ${body}`), "savedName from core/role-store.js");
+  }
 });

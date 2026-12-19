@@ -4,6 +4,19 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const ROLES = ["idea", "build"];
+// What a role file may hold. hooks/register.tsx cannot import this file, so it repeats the
+// pattern; a test checks that both say the same.
+const ROLE_RECORD = /^(idea|build)(?: (new))?$/;
+
+// The file name of a project's saved role. hooks/register.tsx writes it and repeats this
+// expression; a test checks that both say the same.
+const savedName = (projectDir) => encodeURIComponent(projectDir).slice(-200);
+
+class InvalidRoleRecord extends Error {
+  constructor() {
+    super("Invalid role record. Writes are blocked. Ask the user to type idea: or build: to restore the role.");
+  }
+}
 
 function roleStore({ dataDir, projectDir, dataDirName = "the data folder" }) {
   // One small file per session and kind, in the plugin's own data folder.
@@ -32,9 +45,21 @@ function roleStore({ dataDir, projectDir, dataDirName = "the data folder" }) {
       if (err.code === "ENOENT") return { role: "build", isNew: false };
       throw err;
     }
-    const [role, mark] = text.split(" ");
-    if (!ROLES.includes(role)) throw new Error(`unknown role: ${role}`);
+    const match = ROLE_RECORD.exec(text);
+    if (!match) throw new InvalidRoleRecord();
+    const [, role, mark] = match;
     return { role, isNew: mark === "new" };
+  }
+
+  // Only an explicit prefix can replace invalid data in a prompt. Never
+  // treat a filesystem failure or a malformed answer as permission to repair.
+  function readForPrompt(sessionId, prefixRole) {
+    try {
+      return readRecord(sessionId);
+    } catch (error) {
+      if (!(error instanceof InvalidRoleRecord) || !ROLES.includes(prefixRole)) throw error;
+      return { role: undefined, isNew: false };
+    }
   }
 
   function readRole(sessionId) {
@@ -44,8 +69,7 @@ function roleStore({ dataDir, projectDir, dataDirName = "the data folder" }) {
   // The role the user saved unfinished work in (register.tsx writes it), kept per project because
   // the next session has another id. It counts once, so reading it removes it.
   function takeSavedRole() {
-    const name = encodeURIComponent(projectDir).slice(-200);
-    const file = path.join(dataDir, "saved", name);
+    const file = path.join(dataDir, "saved", savedName(projectDir));
     try {
       const role = fs.readFileSync(file, "utf8").trim();
       fs.rmSync(file, { force: true });
@@ -56,13 +80,14 @@ function roleStore({ dataDir, projectDir, dataDirName = "the data folder" }) {
     }
   }
 
-  // Sessions are not told when they end for good, so old files are dropped by age.
+  // A session can resume at any age. Only temporary checks expire in roles/.
   function dropOldFiles(maxAgeDays = 90) {
     const oldest = Date.now() - maxAgeDays * 24 * 60 * 60 * 1000;
     for (const kind of ["roles", "reminders", "saved"]) {
       const folder = path.dirname(sessionFile(kind, "any"));
       if (!fs.existsSync(folder)) continue;
       for (const name of fs.readdirSync(folder)) {
+        if (kind === "roles" && !/^(?:before|paused|handover)-[a-f0-9]{64}$/.test(name)) continue;
         const file = path.join(folder, name);
         const stat = fs.statSync(file, { throwIfNoEntry: false });
         if (stat && stat.mtimeMs < oldest) fs.rmSync(file, { force: true });
@@ -70,7 +95,7 @@ function roleStore({ dataDir, projectDir, dataDirName = "the data folder" }) {
     }
   }
 
-  return { dropOldFiles, readRecord, readRole, rolesDir: () => path.dirname(roleFile("any")), sessionFile, takeSavedRole, writeRole };
+  return { dropOldFiles, readForPrompt, readRecord, readRole, rolesDir: () => path.dirname(roleFile("any")), sessionFile, takeSavedRole, writeRole };
 }
 
-module.exports = { ROLES, roleStore };
+module.exports = { InvalidRoleRecord, ROLE_RECORD, ROLES, roleStore, savedName };

@@ -4,10 +4,14 @@ const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { roleText } = require("./role-text.js");
+const { InvalidRoleRecord } = require("./role-store.js");
 
 const MAX_STATUS_LINES = 30;
 const MAX_FILES = 10;
 const LINKED_FOLDERS = ["project", "docs/plans", "docs/reports", "docs/questions"];
+// Lines such as "- [ ] [Title](briefs/file.md): phase 2 next". hooks/register.tsx cannot import
+// this file, so it repeats the pattern; a test checks that both say the same.
+const OPEN_ITEM = /^\s*- \[ \] \[([^\]]+)\]\(([^)\s]+\.md)\)(.*)$/gm;
 
 // Returns null in a project without the layout. store: a role store (role-store.js).
 function sessionContext({ root, source, sessionId, store }) {
@@ -16,6 +20,13 @@ function sessionContext({ root, source, sessionId, store }) {
   if (!fs.existsSync(statusFile)) return null;
 
   dropOldFiles();
+  let current;
+  try {
+    current = readRole(sessionId);
+  } catch (error) {
+    if (!(error instanceof InvalidRoleRecord)) throw error;
+    return { context: [error.message], notices: [error.message] };
+  }
   const status = fs.readFileSync(statusFile, "utf8").replaceAll("\r\n", "\n");
   const unfinished = inProgress(status);
 
@@ -26,7 +37,7 @@ function sessionContext({ root, source, sessionId, store }) {
   const goesOn = unfinished !== "" && savedRole === "idea";
   if (goesOn) writeRole(sessionId, savedRole);
 
-  const context = [roleText(readRole(sessionId))];
+  const context = [roleText(goesOn ? savedRole : current)];
   const notices = [];
   if (goesOn) {
     context.push("This session starts in the idea role, not in build, because the user saved unfinished work in it.");
@@ -81,10 +92,9 @@ function sessionContext({ root, source, sessionId, store }) {
 
   return { context, notices };
 
-  // Lines such as "- [ ] [Title](briefs/file.md): phase 2 next"; links in status.md are relative
-  // to project/. The note after the link says where a brief stands.
+  // Links in status.md are relative to project/. The note after the link says where a brief stands.
   function openItems(status) {
-    return [...status.matchAll(/^\s*- \[ \] \[([^\]]+)\]\(([^)\s]+\.md)\)(.*)$/gm)].map(([, title, link, rest]) => ({
+    return [...status.matchAll(OPEN_ITEM)].map(([, title, link, rest]) => ({
       title,
       file: path.posix.join("project", link),
       note: rest.replace(/^[\s:;,.–—-]+/, "").trim().slice(0, 120),
@@ -179,4 +189,4 @@ function sessionContext({ root, source, sessionId, store }) {
   }
 }
 
-module.exports = { sessionContext };
+module.exports = { OPEN_ITEM, sessionContext };

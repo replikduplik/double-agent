@@ -94,7 +94,10 @@ async function look($: EngineInterface): Promise<Standing | null> {
   const status = await readOr($, `${env.CLAUDE_PROJECT_DIR}/project/status.md`, null)
   if (status === null) return null
 
-  const role = await readOr($, await roleFile($), 'build')
+  const role = (await readOr($, await roleFile($), 'build')).trim()
+  // The startup hook explains how to recover. Do not display a guessed role.
+  // Same pattern as ROLE_RECORD in core/role-store.js, which this module cannot import.
+  if (!/^(idea|build)(?: (new))?$/.test(role)) return null
   return {
     role: role.startsWith('idea') ? 'idea' : 'build',
     briefs: openItems(status, 'project/briefs/'),
@@ -106,8 +109,7 @@ async function look($: EngineInterface): Promise<Standing | null> {
 // Also keeps the role for the next session; role-store.js reads the same file.
 async function save($: EngineInterface, role: Standing['role']): Promise<void> {
   const env = await $.process.hookEnv()
-  const project = encodeURIComponent(env.CLAUDE_PROJECT_DIR ?? '').slice(-200)
-  await $.fs.write(`${env.CLAUDE_PLUGIN_DATA}/saved/${project}`, role)
+  await $.fs.write(`${env.CLAUDE_PLUGIN_DATA}/saved/${savedName(env.CLAUDE_PROJECT_DIR ?? '')}`, role)
   await $.prompt.submit({ text: SAVE_PROMPT, consent: 'Pressed "Save progress"' })
 }
 
@@ -127,6 +129,9 @@ async function switchTo($: EngineInterface, role: Standing['role']): Promise<voi
   await refresh($)
 }
 
+// Same expression as savedName in core/role-store.js, which this module cannot import.
+const savedName = (projectDir: string) => encodeURIComponent(projectDir).slice(-200)
+
 // The same file role-store.js uses.
 async function roleFile($: EngineInterface): Promise<string> {
   const env = await $.process.hookEnv()
@@ -135,16 +140,22 @@ async function roleFile($: EngineInterface): Promise<string> {
 
 // The same lines session-start.js announces: links are read from project/, so
 // ./briefs/a.md and ../docs/questions/q.md count as well.
+// Same pattern as OPEN_ITEM in core/session-context.js, which this module cannot import.
+const OPEN_ITEM = /^\s*- \[ \] \[([^\]]+)\]\(([^)\s]+\.md)\)(.*)$/gm
+
 function openItems(status: string, folder: string): string[] {
-  return [...status.matchAll(/^\s*- \[ \] \[([^\]]+)\]\(([^)\s]+\.md)\)/gm)]
+  return [...status.matchAll(OPEN_ITEM)]
     .filter(([, , link]) => fromProject(link ?? '').startsWith(folder))
     .map(([, title]) => title ?? '')
 }
 
+// Resolves a link as path.posix.join('project', link) does in core/session-context.js: a link
+// that climbs above the repository keeps its '..' and so belongs to no folder.
 function fromProject(link: string): string {
   const parts: string[] = []
   for (const part of `project/${link}`.split('/')) {
-    if (part === '..') parts.pop()
+    if (part === '..' && parts.length > 0 && parts[parts.length - 1] !== '..') parts.pop()
+    else if (part === '..') parts.push(part)
     else if (part !== '.' && part !== '') parts.push(part)
   }
   return parts.join('/')

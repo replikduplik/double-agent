@@ -73,14 +73,21 @@ test("the idea prefix switches the role, and the guard follows it", () => {
   assert.equal(decide("apply_patch", add("src/app.js")), "allow");
 });
 
-test("a broken role file lets the message through with a warning", () => {
+test("Codex restores an invalid role only on an explicit prefix", () => {
   say("idea: start");
-  const roles = path.join(home, "double-agent", "roles");
-  fs.writeFileSync(path.join(roles, fs.readdirSync(roles)[0]), "admin");
-  const r = run("prompt.js", { hook_event_name: "UserPromptSubmit", prompt: "build: go" });
-  assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /could not read or change this session's role \(unknown role: admin\)/);
-  assert.equal(decide("apply_patch", add("src/a.js")), "block");
+  const file = path.join(home, "double-agent", "roles", "01a27b3e-d9b6");
+  fs.writeFileSync(file, "build invalid");
+  const start = run("session-start.js", { source: "resume" });
+  assert.equal(start.status, 0, start.stderr);
+  assert.match(start.stdout, /Writes are blocked/);
+  for (const prompt of ["continue", "build: error TS2304", reply(choice("Switch to build"))]) {
+    assert.match(say(prompt), /type idea: or build:/);
+    assert.equal(decide("apply_patch", add("src/a.js")), "block");
+    assert.equal(fs.readFileSync(file, "utf8"), "build invalid");
+  }
+  assert.match(say("build: go"), /You are the build agent/);
+  assert.equal(fs.readFileSync(file, "utf8"), "build");
+  assert.equal(decide("apply_patch", add("src/a.js")), "allow");
 });
 
 test("the answer to a question switches the role", () => {
@@ -121,11 +128,15 @@ test("only an unambiguous role answer in a complete question reply switches", ()
     reply({ ...answer, questionItemId: "other" }),
     reply({ ...answer, answer: ["Switch to build"] }),
     reply(answer, choice("Switch to idea", 1)),
+    reply(answer, choice("Switch to build (Recommended)", 1)),
+    reply(choice("Switch to build (yes, continue)")),
+    "1. Switch to build (Recommended, continue)",
     reply(answer).replace("[{", "[bad{"),
     "Example: " + reply(answer),
     reply(answer) + "extra text",
   ]) assert.equal(say(prompt), "", prompt);
   assert.equal(decide("apply_patch", add("todo.js")), "deny");
+  assert.match(say(reply(choice("Switch to build (Önerilen)"))), /switched to the build agent/);
 });
 
 // Simulate the next tool in a turn where UserPromptSubmit never saw the answer.
@@ -488,4 +499,23 @@ test("Codex uses the same patch targets in shell input and the patch tool", () =
   }
   assert.equal(decide("shell", "touch $UNKNOWN"), "deny");
   assert.equal(decide("shell", ["unexpected"]), "deny");
+});
+
+test("Codex retains an old idea session through cleanup and pasted diagnostics", () => {
+  say("idea: review");
+  const file = path.join(home, "double-agent", "roles", "01a27b3e-d9b6");
+  fs.utimesSync(file, new Date(0), new Date(0));
+  const start = run("session-start.js", { source: "startup", session_id: "another" });
+  assert.equal(start.status, 0, start.stderr);
+  assert.match(start.stdout, /You are the build agent/);
+  for (const line of ["build: error TS2304: Cannot find name", "build: error ts2304: missing", "build: warn CS0103"]) {
+    const notice = say(line);
+    assert.match(notice, /diagnostic.*Stay in the idea role/);
+    assert.match(notice, /Explain the error or warning/);
+    assert.doesNotMatch(notice, /switched to|TS2304|CS0103/i);
+  }
+  assert.equal(decide("apply_patch", add("app.js")), "deny");
+  assert.match(say("build: fix TS2304"), /switched to the build agent/);
+  assert.match(say("idea: [WARN] check failed"), /Stay in the build role/);
+  assert.equal(decide("apply_patch", add("app.js")), "allow");
 });

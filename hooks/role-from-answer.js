@@ -5,12 +5,21 @@ const { usesLayout } = require("../core/guard.js");
 const { readRole, writeRole } = require("./role-store.js");
 const { roleText } = require("../core/role-text.js");
 const { roleFromAnswer } = require("../core/role-switch.js");
+const { InvalidRoleRecord } = require("../core/role-store.js");
 
 const input = JSON.parse(fs.readFileSync(0, "utf8"));
 const answers = Object.values(input.tool_response?.answers ?? {});
-const role = answers.map(roleFromAnswer).find(Boolean);
+const choices = answers.map(roleFromAnswer).filter(Boolean);
+const role = choices.length === 1 ? choices[0] : undefined;
 
-if (usesLayout(process.env.CLAUDE_PROJECT_DIR) && role && role !== readRole(input.session_id)) {
+if (usesLayout(process.env.CLAUDE_PROJECT_DIR) && role) {
+  try {
+    if (role === readRole(input.session_id)) return;
+  } catch (error) {
+    if (!(error instanceof InvalidRoleRecord)) throw error;
+    console.log(JSON.stringify({ continue: false, stopReason: "double-agent: " + error.message }));
+    return;
+  }
   writeRole(input.session_id, role);
   console.log(
     JSON.stringify({

@@ -304,6 +304,12 @@ flowchart RL
 
 Newer files point to older ones, never the other way round, so an old file never has to be updated. To find everything that belongs to a brief, search for its file name.
 
+## When a role switch counts
+
+Choose exactly one `Switch to idea` or `Switch to build` answer. The accepted suffixes are `(Recommended)`, `(Önerilen)` and `(Önerim)`. Other annotations cannot trigger a switch. Multiple switch choices leave the current role unchanged.
+
+If the role record is invalid, writes remain blocked. Start a message with `idea:` or `build:` to restore the role. A question reply cannot repair the record. Claude hides the role row until the role is valid again.
+
 ## Where the roles are kept
 
-Outside your project, in the plugin's data folder: one small file per session that contains `idea` or `build`. A session without a file is a build session. Files older than 90 days are deleted.
+The plugin stores your chosen role in a small local file outside the project. The choice stays with the session, even after 90 days. Cleanup still removes old temporary checks, handover markers, reminders and saved progress markers. A session without a role record defaults to build. Updating cannot recover a role that an older version already removed.

@@ -8,24 +8,26 @@ try {
   const store = require("./role-store.js");
   const { resume } = require("../core/change-check.js");
   const { roleText } = require("../core/role-text.js");
-  const { roleFromPrefix } = require("../core/role-switch.js");
+  const { classifyPrefix, diagnosticContext } = require("../core/role-switch.js");
   const { usesLayout } = require("../core/guard.js");
 
   const input = JSON.parse(fs.readFileSync(0, "utf8"));
-  const { role: prefixRole, word } = roleFromPrefix(input.prompt) ?? {};
+  const { role: prefixRole, word, diagnostic } = classifyPrefix(input.prompt) ?? {};
 
   if (usesLayout(process.env.CLAUDE_PROJECT_DIR)) {
     if (input.prompt?.trim()) resume(store, input.session_id);
-    const current = store.readRecord(input.session_id);
+    const current = store.readForPrompt(input.session_id, prefixRole);
     const role = prefixRole ?? current.role;
+    const guidance = diagnostic ? diagnosticContext(role) : "";
     if (role !== current.role || current.isNew) {
       store.writeRole(input.session_id, role);
       const how = prefixRole
         ? `with the "${word}:" prefix; the rest of the message is their request`
         : "with the button above the prompt";
       // The slash command loads the instructions by itself; the prefix and the button have to add them.
-      reply(`double-agent: switched to the ${role} agent`, `The user switched roles ${how}.\n\n${roleText(role)}`);
-    }
+      const instructions = [`The user switched roles ${how}.`, roleText(role), guidance].filter(Boolean);
+      reply(`double-agent: switched to the ${role} agent`, instructions.join("\n\n"));
+    } else if (guidance) reply(undefined, guidance);
   }
 } catch (err) {
   reply(

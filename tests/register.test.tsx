@@ -56,8 +56,17 @@ test('the row shows the role and what is open', async ($, on) => {
   await ui.unmount()
 })
 
+test('an invalid role record never displays a guessed role or switch button', async ($, on) => {
+  engine(on, { '/app/project/status.md': STATUS, [ROLE_FILE]: 'build invalid' })
+  await $.session.start(START)
+  const ui = await $.ui.mount(BAND)
+  expect(await ui.find({ type: 'Text', text: /idea|build/ })).toBeFalsy()
+  expect(await ui.find({ type: 'Button' })).toBeFalsy()
+  await ui.unmount()
+})
+
 test('links written another way count the same as at session start', async ($, on) => {
-  const status = '## Open briefs\n- [ ] [Tags](./briefs/t.md)\n- [ ] [Trash limit](../project/../docs/questions/q.md)\n- [ ] [Elsewhere](../docs/plans/p.md)\n'
+  const status = '## Open briefs\n- [ ] [Tags](./briefs/t.md)\n- [ ] [Trash limit](../project/../docs/questions/q.md)\n- [ ] [Elsewhere](../docs/plans/p.md)\n- [ ] [Outside](../../docs/questions/o.md)\n- [ ] [Above](../../../project/briefs/x.md)\n'
   engine(on, { '/app/project/status.md': status })
   await $.session.start(START)
   const ui = await $.ui.mount(BAND)

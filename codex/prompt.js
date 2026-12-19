@@ -3,7 +3,7 @@
 const { desktopChoice } = require("./answer.js");
 const { resume } = require("../core/change-check.js");
 const { roleText } = require("../core/role-text.js");
-const { roleFromAnswer, roleFromPrefix } = require("../core/role-switch.js");
+const { classifyPrefix, diagnosticContext, roleFromAnswer } = require("../core/role-switch.js");
 const { findRoot, readInput, store } = require("./common.js");
 
 // If this fails, the message still goes through with a warning; the guard keeps the areas.
@@ -14,11 +14,16 @@ try {
   if (root) {
     const roles = store(root);
     if (input.prompt?.trim()) resume(roles, input.session_id);
-    const prefix = roleFromPrefix(input.prompt);
-    const text = String(input.prompt).trim();
+    const prefix = classifyPrefix(input.prompt);
+    const current = roles.readForPrompt(input.session_id, prefix?.role);
+    if (prefix?.diagnostic) {
+      console.log(diagnosticContext(current.role));
+      return;
+    }
+    const text = typeof input.prompt === "string" ? input.prompt.trim() : "";
     const answered = desktopChoice(text)?.role ?? roleFromAnswer(text.replace(/^\d+\\?\.\s*/, ""));
     const role = prefix?.role ?? answered;
-    if (role && role !== roles.readRole(input.session_id)) {
+    if (role && role !== current.role) {
       roles.writeRole(input.session_id, role);
       const how = prefix
         ? `The user switched roles with the "${prefix.word}:" prefix; the rest of the message is their request.`

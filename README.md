@@ -50,7 +50,7 @@ Both roles can read the whole project. The plugin checks where each role writes.
 | Plans, reports and questions | — | Yes |
 | Project status and wiki | Yes | Yes |
 
-Start a message with `idea:` or `build:` to switch roles. For a small fix, just ask in a new session. No brief needed.
+Start a message with `idea:` or `build:` to switch roles. The choice stays with that session. For common diagnostic headers such as `build: error TS2304` or `build: error ts2304`, the agent is asked to explain the message in the current role. Use `build: fix TS2304` to switch and request a fix. For a small fix, just ask in a new session. No brief needed.
 
 If you ask build to record a decision or idea to edit code, the agent offers a choice. **Switch to idea** or **Switch to build** continues your request here. A new session keeps this chat in its original role and takes the request to a fresh chat in the same project. If the agent cannot open one, it gives you the first message to paste.
 
