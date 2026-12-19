@@ -747,6 +747,28 @@ test("a failed Git inspection blocks while an empty successful inspection allows
   assert.equal(fs.readFileSync(path.join(root, "project", "note.md"), "utf8"), "draft");
 });
 
+test("Claude's build pause shows the draft path and clears the prompt warning on reply", () => {
+  const call = { tool_name: "Bash", tool_use_id: "wait", tool_input: { command: "sleep 20" } };
+  const marker = path.join(data, "roles", "paused-fe10cf2b755008ff185213842d28f7c124fac19f5c2e08ff978db6f42a71198e");
+  const draft = path.join(root, "project", "briefs", "guard-test.md");
+  fs.mkdirSync(path.dirname(draft));
+  fs.writeFileSync(draft, "original");
+  const pre = run("guard-area.js", { ...call, hook_event_name: "PreToolUse" });
+  assert.equal(pre.status, 0, pre.stderr);
+  fs.appendFileSync(draft, " user edit");
+  const post = run("guard-area.js", { ...call, hook_event_name: "PostToolUse" });
+  assert.equal(post.status, 0, post.stderr);
+  const result = JSON.parse(post.stdout);
+  assert.equal(result.continue, false);
+  const notice = fs.readFileSync(marker, "utf8").split("\n")[0];
+  assert.equal(result.systemMessage, "double-agent: " + notice);
+  assert.match(notice, /Session paused.*guard-test\.md.*Nothing was undone/);
+  assert.doesNotMatch(notice, /original|user edit|tool calls/);
+  say("Keep my edits.");
+  assert.equal(fs.existsSync(marker), false);
+  assert.equal(fs.readFileSync(draft, "utf8"), "original user edit");
+});
+
 test("Claude reports a protected change even after a failed command and leaves the file alone", () => {
   setRole("idea");
   const input = { tool_name: "Bash", tool_use_id: "sample", tool_input: { command: "npm test" } };
@@ -764,9 +786,13 @@ test("Claude reports a protected change even after a failed command and leaves t
   const result = invoke("PostToolUseFailure");
   assert.equal(result.continue, false);
   assert.match(result.stopReason, /app.js/);
-  assert.match(result.stopReason, /Session paused.*no more tool calls, including reads/);
+  assert.equal(result.systemMessage, result.stopReason);
+  assert.match(result.systemMessage, /Session paused.*app\.js.*Review the changes/);
+  assert.doesNotMatch(result.systemMessage, /tool calls|final reply|role switch/);
   const retry = run("guard-area.js", { ...input, tool_input: { command: "touch app.js" } });
-  assert.equal(JSON.parse(retry.stdout).hookSpecificOutput.permissionDecisionReason, result.stopReason);
+  const deniedReason = JSON.parse(retry.stdout).hookSpecificOutput.permissionDecisionReason;
+  assert.equal(deniedReason.split("\n")[0], result.stopReason);
+  assert.match(deniedReason, /no more tool calls, including reads/);
   assert.equal(shellDenied("cat project/status.md"), true);
   say("I will review it.");
   assert.equal(shellDenied("cat project/status.md"), false);
@@ -811,6 +837,8 @@ test("idea reports both sides of a rename while ignoring Git output and existing
   assert.equal(result.continue, false);
   assert.match(result.stopReason, /app\.js/);
   assert.match(result.stopReason, /new\.js/);
+  assert.equal(result.systemMessage, result.stopReason);
+  assert.doesNotMatch(result.systemMessage, /unfinished/);
   assert.equal(fs.readFileSync(path.join(root, "new.js"), "utf8"), "unfinished");
 });
 

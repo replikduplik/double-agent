@@ -1,4 +1,4 @@
-// Draws one row above the prompt: the session's role, what is open, how many files are not
+// Draws a status row below any pause notice: the session's role, what is open, how many files are not
 // committed, and buttons to save the progress and to switch roles. It only shows and asks.
 // The other hooks enforce the roles and work without it.
 import { atom, read, update } from 'claude-code'
@@ -56,7 +56,7 @@ export const register: Register = on => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const other = now.role === 'idea' ? 'build' : 'idea'
 
-    return (
+    const row = (
       <Box>
         <Box flexShrink={0}>
           <Text bold>{now.role === 'idea' ? '💡 idea' : '🔨 build'}</Text>
@@ -73,6 +73,13 @@ export const register: Register = on => {
         {e.props.isWorking ? null : (
           <Button key="switch" label={`Switch to ${other}`} onPress={() => switchTo($, other)} />
         )}
+      </Box>
+    )
+    if (!now.pause) return row
+    return (
+      <Box flexDirection="column">
+        <Text bold color="yellow" wrap="wrap">{now.pause}</Text>
+        {row}
       </Box>
     )
   })
@@ -98,12 +105,24 @@ async function look($: EngineInterface): Promise<Standing | null> {
   // The startup hook explains how to recover. Do not display a guessed role.
   // Same pattern as ROLE_RECORD in core/role-store.js, which this module cannot import.
   if (!/^(idea|build)(?: (new))?$/.test(role)) return null
+  const pause = await pauseNotice($, env.CLAUDE_PLUGIN_DATA)
   return {
+    pause,
     role: role.startsWith('idea') ? 'idea' : 'build',
     briefs: openItems(status, 'project/briefs/'),
     questions: openItems(status, 'docs/questions/'),
-    uncommitted: await countUncommitted($, env.CLAUDE_PROJECT_DIR ?? '.'),
+    uncommitted: pause ? 0 : await countUncommitted($, env.CLAUDE_PROJECT_DIR ?? '.'),
   }
+}
+
+// Read the guard's existing per-session marker. No second copy to clear on resume.
+async function pauseNotice($: EngineInterface, data: string | undefined): Promise<string | undefined> {
+  if (!data) return
+  const key = JSON.stringify([await $.session.id(), ''])
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))
+  const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
+  const text = await readOr($, `${data}/roles/paused-${hash}`, '')
+  return text.split('\n', 1)[0] || undefined
 }
 
 // Also keeps the role for the next session; role-store.js reads the same file.

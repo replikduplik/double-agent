@@ -11,7 +11,10 @@ const root = realPath(process.env.CLAUDE_PROJECT_DIR);
 // The plugin may be enabled everywhere; only projects that use the layout are guarded.
 if (["PostToolUse", "PostToolUseFailure"].includes(input.hook_event_name)) {
   const reason = afterTool(input, root, store);
-  if (reason) console.log(JSON.stringify({ continue: false, stopReason: "double-agent: " + reason }));
+  if (reason) {
+    const notice = "double-agent: " + reason.split("\n", 1)[0];
+    console.log(JSON.stringify({ continue: false, stopReason: notice, systemMessage: notice }));
+  }
 } else if (usesLayout(root)) {
   const reason = pauseReason(store, input.session_id) ?? check() ?? beforeTool(input, root, store);
   if (reason) {

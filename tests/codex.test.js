@@ -478,7 +478,7 @@ test("Codex reports an unexpected edit to an existing draft and pauses until use
   const result = invoke("PostToolUse");
   assert.equal(result.decision, "block");
   assert.match(result.reason, /draft.md/);
-  assert.match(result.reason, /Session paused.*no more tool calls, including reads/);
+  assert.match(result.reason, /Session paused.*no more tool calls, including reads/s);
   for (const command of ["cat .codex/double-agent/skills/handover.md", "touch project/draft.md"]) {
     const blocked = run("guard.js", { ...call, hook_event_name: "PreToolUse", tool_input: { command } });
     assert.equal(JSON.parse(blocked.stdout).hookSpecificOutput.permissionDecisionReason, result.reason);

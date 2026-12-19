@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { beforeEach, test } = require("node:test");
-const { AGENTS_LINE, installCodex, mergeHooks, withAgentsLine } = require("../install.js");
+const { AGENTS_LINE, installBoth, installCodex, mergeHooks, withAgentsLine } = require("../install.js");
 
 const installer = path.join(__dirname, "..", "install.js");
 let root;
@@ -122,4 +122,87 @@ test("the packaged installer prints a usable retry command for npm and pnpm", ()
     assert.equal(result.stderr.trim().split("\n").at(-1).trim(), command + " github:replikduplik/double-agent");
     assert.ok(!fs.existsSync(path.join(root, ".codex")));
   }
+});
+
+// Exercise the installer without changing the developer's Claude profile or fetching a marketplace.
+function fakeClaude({ existing, stale, active = true, failAt } = {}) {
+  const calls = [];
+  const id = "double-agent@double-agent";
+  const run = (cmd, args, options) => {
+    assert.equal(cmd, "claude");
+    assert.equal(options.cwd, root);
+    assert.equal(args.at(-1), "--json");
+    const action = args.slice(1, -1).join(" ");
+    calls.push(action);
+    const json = data => ({ status: 0, stdout: JSON.stringify(data), stderr: "" });
+    if (action === failAt) return { status: 1, stdout: '{"outcome":"failed","message":"offline"}', stderr: "" };
+    if (action === "marketplace list") return json(existing ? [existing] : []);
+    if (action === "marketplace add replikduplik/double-agent --scope project" ||
+        action === "marketplace update double-agent" ||
+        action === "update " + id + " --scope project") return json({ outcome: "ok" });
+    if (action === "install " + id + " --scope project") {
+      return json(stale ? { outcome: "ok", installedVersion: "0.1.0", availableVersion: "0.1.2" } : { outcome: "ok" });
+    }
+    if (action === "list") return json([
+      { id, version: "0.1.0", scope: "project", projectPath: path.join(root, "other"), enabled: true },
+      { id, version: "0.1.2", scope: "project", projectPath: root, enabled: active },
+    ]);
+    throw new Error("Unexpected Claude command " + action);
+  };
+  return { calls, run };
+}
+
+test("Both installs Claude from GitHub at project scope and copies Codex without trusting hooks", () => {
+  const { calls, run } = fakeClaude();
+  const result = installBoth(root, run);
+  assert.equal(result.version, "0.1.2");
+  assert.deepEqual(calls, ["marketplace list", "marketplace add replikduplik/double-agent --scope project",
+    "install double-agent@double-agent --scope project", "list"]);
+  assert.equal(result.hooksChanged, true);
+  assert.equal(hooks().PostToolUse.length, 1);
+  assert.equal(read("AGENTS.md"), AGENTS_LINE + "\n");
+  assert.ok(read(".codex/double-agent/core/role-switch.js"));
+});
+
+test("Both refreshes the named catalog and upgrades an older project plugin", () => {
+  const existing = { name: "double-agent", source: "github", repo: "replikduplik/double-agent" };
+  const { calls, run } = fakeClaude({ existing, stale: true });
+  installCodex(root);
+  assert.equal(installBoth(root, run).hooksChanged, false);
+  assert.deepEqual(calls.slice(2), ["marketplace update double-agent", "install double-agent@double-agent --scope project",
+    "update double-agent@double-agent --scope project", "list"]);
+});
+
+test("Both stops before Codex when Claude is missing, fails or is enabled only elsewhere", () => {
+  const missing = () => ({ error: { code: "ENOENT" } });
+  assert.throws(() => installBoth(root, missing), /CLI not found/);
+  assert.throws(() => installBoth(root, fakeClaude({ failAt: "install double-agent@double-agent --scope project" }).run), /offline/);
+  assert.throws(() => installBoth(root, fakeClaude({ active: false }).run), /Could not verify/);
+  assert.equal(fs.existsSync(path.join(root, ".codex")), false);
+  assert.equal(fs.existsSync(path.join(root, "AGENTS.md")), false);
+});
+
+test("Both refuses a conflicting marketplace and leaves the existing Codex copy intact", () => {
+  installCodex(root);
+  const existing = { name: "double-agent", source: "directory" };
+  const { calls, run } = fakeClaude({ existing });
+  const original = read(".codex/hooks.json");
+  assert.throws(() => installBoth(root, run), /different marketplace/);
+  assert.deepEqual(calls, ["marketplace list"]);
+  assert.equal(read(".codex/hooks.json"), original);
+});
+
+test("Both checks existing hooks before starting Claude and reports partial installation", () => {
+  fs.mkdirSync(path.join(root, ".codex"));
+  const file = path.join(root, ".codex/hooks.json");
+  fs.writeFileSync(file, "{");
+  const { calls, run } = fakeClaude();
+  assert.throws(() => installBoth(root, run), /not valid JSON/);
+  assert.deepEqual(calls, []);
+  fs.writeFileSync(file, "{}");
+  assert.throws(() => installBoth(root, (...args) => {
+    fs.writeFileSync(file, "{");
+    return run(...args);
+  }), /Claude Code is installed.*Codex setup failed/);
+  assert.equal(read(".codex/hooks.json"), "{");
 });

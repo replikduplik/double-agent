@@ -11,6 +11,8 @@ const STATUS = `# Status
 - [ ] [Colours](../docs/questions/c.md)
 `
 const ROLE_FILE = '/data/roles/s1'
+// The same session key used by core/change-check.js for s1.
+const PAUSE_FILE = '/data/roles/paused-fe10cf2b755008ff185213842d28f7c124fac19f5c2e08ff978db6f42a71198e'
 
 const BAND = {
   plugin: 'double-agent',
@@ -45,6 +47,27 @@ function engine(on: any, files: Record<string, string>, gitStatus = '') {
 }
 
 const START = { cwd: '/app', surface: 'desktop', isInteractive: true } as const
+
+test('a stopped turn shows the affected path until the user resumes', async ($, on) => {
+  const files: Record<string, string> = { '/app/project/status.md': STATUS }
+  engine(on, files)
+  on('turn.complete', () => ({ text: '' }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  await $.session.start(START)
+  const ui = await $.ui.mount(BAND)
+  const warning = 'Session paused. Protected files changed during build: "project/briefs/guard-test.md".'
+  files[PAUSE_FILE] = warning + '\nMake no more tool calls, including reads.'
+  await $.turn.complete({ answer: '', durationMs: 20, isAborted: false, turnId: 't1', reason: 'answer' })
+  expect((await ui.find({ type: 'Text', text: /Session paused/ }))?.text).toBe(warning)
+  expect((await ui.find({ type: 'Text', text: /^🔨 build$/ }))?.text).toBe('🔨 build')
+  expect(await ui.find({ key: 'save' })).toBeTruthy()
+  expect(await ui.find({ key: 'switch' })).toBeTruthy()
+  delete files[PAUSE_FILE]
+  await $.turn.start({ text: 'Keep my edits.', turnId: 't2' })
+  expect(await ui.find({ type: 'Text', text: /Session paused/ })).toBe(undefined)
+  expect((await ui.find({ type: 'Text', text: /build/ }))?.text).toBe('🔨 build')
+  await ui.unmount()
+})
 
 test('the row shows the role and what is open', async ($, on) => {
   engine(on, { '/app/project/status.md': STATUS })

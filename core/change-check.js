@@ -72,11 +72,13 @@ function afterTool(input, root, store) {
     const { role, entries } = JSON.parse(fs.readFileSync(file, "utf8"));
     reason = compare(root, role, entries);
   } catch {
-    reason = "Could not verify protected files after the tool ran. Ask the user to review the changes.";
+    reason = "Could not verify protected files after the tool ran.";
   }
   if (reason) {
-    reason = "Session paused. Make no more tool calls, including reads. " + reason +
-      " Report this in your final reply and wait for the user. Do not undo changes or offer a role switch.";
+    // The first line is also shown above Claude's prompt. Keep agent instructions
+    // separate so the user sees the paths even when the turn ends immediately.
+    reason = "Session paused. " + reason + " Nothing was undone. Review the changes before replying.\n" +
+      "Make no more tool calls, including reads. Report this in your final reply and wait for the user. Do not undo changes or offer a role switch.";
     fs.writeFileSync(stateFile(store, input.session_id, "paused"), reason, { mode: 0o600 });
   }
   fs.rmSync(file, { force: true });
@@ -90,7 +92,7 @@ function compare(root, role, entries) {
   if (!changed.length) return;
   const names = changed.slice(0, 10).map(name => JSON.stringify(name)).join(", ");
   const more = changed.length > 10 ? ` and ${changed.length - 10} more` : "";
-  return `Protected files changed during a ${role} tool call: ${names}${more}.`;
+  return `Protected files changed during ${role}: ${names}${more}.`;
 }
 
 module.exports = { pauseReason, beforeTool, afterTool, resume };

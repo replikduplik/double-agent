@@ -18,6 +18,8 @@ const SELF = FROM_PACKAGE ? DLX : `node "${path.join(PLUGIN_DIR, "install.js")}"
 const COPY = ["core", "codex", "skills"];
 // Also embedded in JSON as part of a shell command, so always use forward slashes.
 const TARGET = ".codex/double-agent";
+const CLAUDE_REPO = "replikduplik/double-agent";
+const CLAUDE_PLUGIN = "double-agent@double-agent";
 const AGENTS_LINE = "Read CLAUDE.md before anything else; it holds this project's instructions.";
 // Where the Codex desktop app keeps its CLI, for users who have no `codex` on their PATH.
 const BUNDLED_CODEX = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
@@ -58,9 +60,8 @@ function readOrNull(file) {
   }
 }
 
-// Copies the rules into the project, writes the hooks and the AGENTS.md line.
-// Returns the written paths, relative to the root, and those that .gitignore leaves out.
-function installCodex(root, pluginDir = PLUGIN_DIR) {
+// Validate the project configuration before changing either installation.
+function prepareCodex(root, pluginDir) {
   const hooksFile = path.join(root, ".codex", "hooks.json");
   const oldHooks = readOrNull(hooksFile);
   let existing = {};
@@ -73,12 +74,19 @@ function installCodex(root, pluginDir = PLUGIN_DIR) {
   }
   const template = JSON.parse(fs.readFileSync(path.join(pluginDir, "codex", "hooks.template.json"), "utf8").replaceAll("{{plugin}}", TARGET));
 
+  const newHooks = JSON.stringify(mergeHooks(existing, template), null, 2) + "\n";
+  return { hooksFile, oldHooks, newHooks };
+}
+
+// Copies the rules into the project, writes the hooks and the AGENTS.md line.
+function installCodex(root, pluginDir = PLUGIN_DIR) {
+  const { hooksFile, oldHooks, newHooks } = prepareCodex(root, pluginDir);
   const target = path.join(root, TARGET);
   fs.rmSync(target, { recursive: true, force: true });
   for (const dir of COPY) {
     fs.cpSync(path.join(pluginDir, dir), path.join(target, dir), { recursive: true, filter: (src) => path.basename(src) !== ".DS_Store" });
   }
-  fs.writeFileSync(hooksFile, JSON.stringify(mergeHooks(existing, template), null, 2) + "\n");
+  fs.writeFileSync(hooksFile, newHooks);
 
   const agentsFile = path.join(root, "AGENTS.md");
   const agents = readOrNull(agentsFile);
@@ -109,6 +117,64 @@ function findCodex() {
   return fs.existsSync(BUNDLED_CODEX) ? BUNDLED_CODEX : null;
 }
 
+// Let Claude manage its own project settings and cache. Never accept a
+// marketplace command on the user's behalf or fall back to a user install.
+function claudePlugin(root, args, run) {
+  const result = run("claude", ["plugin", ...args, "--json"], {
+    cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+  });
+  if (result.error?.code === "ENOENT") throw new Error("Claude Code CLI not found. Install it or add claude to PATH.");
+  const step = "claude plugin " + args.join(" ");
+  if (result.error) throw new Error(`${step} failed: ${result.error.message}`);
+  let data;
+  try {
+    data = JSON.parse(result.stdout);
+  } catch {
+    throw new Error(`${step} returned no usable JSON. ${result.stderr.trim() || "Check your Claude Code CLI version."}`);
+  }
+  if (result.status !== 0 || (data.outcome && data.outcome !== "ok")) {
+    throw new Error(`${step} failed: ${data.message || result.stderr.trim() || "Check Claude Code."}`);
+  }
+  return data;
+}
+
+function installClaude(root, run = spawnSync) {
+  const plugin = (...args) => claudePlugin(root, args, run);
+  const existing = plugin("marketplace", "list").find(m => m.name === "double-agent");
+  if (existing && (existing.source !== "github" || existing.repo !== CLAUDE_REPO)) {
+    throw new Error("A different marketplace already uses the name double-agent. Check /plugin before retrying.");
+  }
+  // Declare the GitHub source in the project even when another project already uses it.
+  plugin("marketplace", "add", CLAUDE_REPO, "--scope", "project");
+  if (existing) plugin("marketplace", "update", "double-agent");
+  const installed = plugin("install", CLAUDE_PLUGIN, "--scope", "project");
+  if (installed.installedVersion && installed.availableVersion && installed.installedVersion !== installed.availableVersion) {
+    plugin("update", CLAUDE_PLUGIN, "--scope", "project");
+  }
+  const active = plugin("list").find(p => p.id === CLAUDE_PLUGIN && p.scope === "project" &&
+    p.projectPath && path.resolve(p.projectPath) === root && p.enabled && p.projectEnabled !== false);
+  if (!active || (installed.availableVersion && active.version !== installed.availableVersion)) {
+    throw new Error("Could not verify the current project plugin. Check /plugin and .claude/settings.json.");
+  }
+  return active.version;
+}
+
+function installBoth(root, run = spawnSync) {
+  prepareCodex(root, PLUGIN_DIR);
+  let version;
+  try {
+    version = installClaude(root, run);
+  } catch (err) {
+    throw new Error(`Claude Code: ${err.message}\nCodex was left unchanged. Check any partial Claude setup, then retry Both.`);
+  }
+  try {
+    // Read the Codex settings again in case they changed during the download.
+    return { ...installCodex(root), version };
+  } catch (err) {
+    throw new Error(`Claude Code is installed for this project. Codex setup failed: ${err.message}\nFix the problem and retry Codex.`);
+  }
+}
+
 async function main() {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
     console.error("Run this in your own terminal, in your project: it asks which tools to install.\n");
@@ -122,12 +188,22 @@ async function main() {
     if (root === fs.realpathSync(PLUGIN_DIR)) return fail("This is the double-agent repository itself. Run it in your project.");
     console.log(`Project: ${root}\n`);
 
-    const choice = (await rl.question("Which tools do you use here?\n  1) Claude Code\n  2) Codex\n  3) Both\nChoose 1, 2 or 3: ")).trim();
+    const choice = (await rl.question("Which tools do you use here?\n  1) Claude Code\n  2) Codex\n  3) Both (install Claude Code plugin from GitHub for this project and copy Codex rules)\nChoose 1, 2 or 3: ")).trim();
     if (!["1", "2", "3"].includes(choice)) return fail("Nothing installed.");
     console.log();
 
     if (choice !== "1") {
-      const { written, ignored, hooksChanged } = installCodex(root);
+      let result;
+      try {
+        if (choice === "3") console.log("Installing the Claude Code plugin for this project from GitHub...");
+        result = choice === "3" ? installBoth(root) : installCodex(root);
+      } catch (err) {
+        return fail(err.message);
+      }
+      if (choice === "3") {
+        console.log(`Claude Code: double-agent ${result.version} enabled in .claude/settings.json. Start a new session or run /reload-plugins.`);
+      }
+      const { written, ignored, hooksChanged } = result;
       console.log(`Codex: copied the rules to ${TARGET}/, wrote .codex/hooks.json and AGENTS.md (${written.length} files).`);
       if (ignored.length > 0) {
         console.log("\n.gitignore leaves out these files, which everyone who clones the project needs:");
@@ -139,15 +215,16 @@ async function main() {
     }
     // An update of a project that is set up needs no setup chat.
     const setUp = fs.existsSync(path.join(root, "project", "status.md"));
-    if (choice !== "2") {
+    if (choice === "1") {
       console.log(`\nClaude Code: ${FROM_PACKAGE ? "install the plugin for this project" : "start it in this folder with the plugin"}${setUp ? "" : ", then write /double-agent:setup in Claude Code"}:\n`);
       if (FROM_PACKAGE) console.log("  claude plugin install double-agent --marketplace replikduplik/double-agent --scope project\n\n  Install it in the project, not for your whole account: a global install runs its hooks in every project.");
       else console.log(`  claude --plugin-dir "${PLUGIN_DIR}"`);
     }
     if (setUp) {
-      console.log("\nThe project is already set up, so nothing else is needed.");
+      console.log("\nProject layout already exists. Skip the setup chat.");
       return;
     }
+    if (choice === "3") console.log("\nSet up the shared project once. Use /double-agent:setup in Claude Code or the Codex message below.");
     if (choice !== "1") {
       console.log("\nCodex: in this folder, write in a chat:\n");
       console.log(`  Follow ${path.join(TARGET, "skills", "setup", "SKILL.md")}`);
@@ -190,4 +267,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { installCodex, mergeHooks, withAgentsLine, gitRoot, AGENTS_LINE };
+module.exports = { installBoth, installCodex, mergeHooks, withAgentsLine, gitRoot, AGENTS_LINE };

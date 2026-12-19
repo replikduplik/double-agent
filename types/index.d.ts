@@ -1,4 +1,5 @@
 export type Standing = {
+  pause?: string
   role: 'idea' | 'build'
   briefs: string[]
   questions: string[]

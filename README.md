@@ -74,7 +74,7 @@ With `--scope project`, commit `.claude/settings.json` so anyone who clones the 
 
 Start Claude Code in the project and type `/double-agent:setup`.
 
-### Codex
+### Codex or both tools
 
 Requires a Git repository. Run one of these, with pnpm or with npm:
 
@@ -88,7 +88,9 @@ npx --allow-git=root github:replikduplik/double-agent
 
 With npm 12, `--allow-git=root` allows the GitHub package for this command only. Your npm settings stay unchanged.
 
-Choose Codex or both tools. When the installer opens Codex in the terminal, review the hooks and select **Trust all** if you approve. Quit Codex, then send this in a Codex chat in the project.
+Choose **2) Codex** or **3) Both**. Both requires the Claude Code CLI on your PATH and access to GitHub. It installs the Claude plugin from `replikduplik/double-agent` for this project, verifies it, then copies the Codex rules. Even when running a local installer, Claude uses GitHub. Open a new Claude Code session or run `/reload-plugins`. Commit `.claude/settings.json` to share the project settings.
+
+When the installer opens Codex, review the hooks and select **Trust all** if you approve. Quit Codex. Set up a new project once, either with `/double-agent:setup` in Claude Code or with this message in Codex. Skip this step if `project/status.md` already exists.
 
 ```text
 Follow .codex/double-agent/skills/setup/SKILL.md
