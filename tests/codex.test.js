@@ -873,3 +873,45 @@ test("declined, mismatched or unverified progress replies cannot save", () => {
     }
   }
 });
+
+test("Codex verifies the review choice once and leaves both briefs protected in Build", () => {
+  setBriefs(pendingBrief, secondBrief);
+  fs.mkdirSync(path.join(root, "project/briefs"));
+  fs.writeFileSync(path.join(root, "project/briefs/counts.md"), "# Counts");
+  const options = [...completionOptions, "Idea incelesin"];
+  const { file, question, event, write } = questionLog(options[3], "Counts tamamlandı. Nasıl devam edelim?", options);
+  const check = () => run("guard.js", {
+    tool_name: "exec_command", tool_input: { command: "git status --short" }, transcript_path: file,
+  });
+  write(event);
+  assert.equal(check().stdout, "");
+  write(question, event);
+  const context = JSON.parse(check().stdout).hookSpecificOutput.additionalContext;
+  assert.match(context, /Idea review requested for "project\/briefs\/counts.md"/);
+  assert.match(context, /separate read-only Idea reviewer/);
+  assert.match(context, /Stop and wait for the user/);
+  assert.equal(check().stdout, "");
+  for (const row of [pendingBrief, secondBrief]) {
+    assert.equal(decide("apply_patch", changeBrief(row), { transcript_path: file }), "deny");
+  }
+  assert.equal(decide("apply_patch", add("src/app.js")), "allow");
+  assert.equal(decide("apply_patch", add("project/briefs/new.md")), "deny");
+});
+
+test("typed review requests require one pending target and never mean acceptance", () => {
+  const another = secondBrief + ": awaiting user acceptance";
+  setBriefs(pendingBrief, another);
+  assert.match(say("Idea incelesin"), /which pending brief/);
+  assert.match(say("Ask Idea to review: Counts"), /missing or outside/);
+  fs.mkdirSync(path.join(root, "project/briefs"));
+  fs.writeFileSync(path.join(root, "project/briefs/counts.md"), "# Counts");
+  assert.match(say("İdea incelesin: Counts"), /Idea review requested/);
+  assert.equal(say("Idea incelesin mi?"), "");
+  assert.equal(decide("apply_patch", changeBrief(pendingBrief)), "deny");
+  setBriefs(firstBrief, another);
+  assert.match(say("Ask Idea to review: Counts"), /which pending brief/);
+  setBriefs(pendingBrief, secondBrief);
+  assert.match(say("Idea incelesin"), /Idea review requested/);
+  say("idea: discuss");
+  assert.equal(say("Ask Idea to review"), "");
+});

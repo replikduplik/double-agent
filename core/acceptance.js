@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
 const { OPEN_ITEM } = require("./session-context.js");
+const { skillDir } = require("./role-text.js");
 const { realPath } = require("./guard.js");
 
 const statusFile = root => path.join(root, "project", "status.md");
@@ -15,25 +16,27 @@ const acceptance = /^(?:denedim[, ]+çalışıyor|kabul ediyorum|i accept|i test
 const commitSuffix = /[,.! ]+(?:ama |but )?(?:henüz )?(?:commit etme|commit et|commit edelim|don't commit|do not commit|commit it|commit)$/;
 
 const dialogs = [
-  { suffix: " tamamlandı. Nasıl devam edelim?", close: "Kabul et ve brief’i kapat", edit: "Düzenlemeye devam et", later: "Daha sonra deneyeceğim" },
-  { suffix: " is ready. How should we proceed?", close: "Accept and close brief", edit: "Keep editing", later: "I'll test later" },
+  { suffix: " tamamlandı. Nasıl devam edelim?", close: "Kabul et ve brief’i kapat", edit: "Düzenlemeye devam et", later: "Daha sonra deneyeceğim", review: "Idea incelesin" },
+  { suffix: " is ready. How should we proceed?", close: "Accept and close brief", edit: "Keep editing", later: "I'll test later", review: "Ask Idea to review" },
   // A session started before an update may still have the two-choice prompt.
   { suffix: " işini kabul ediyor musun?", close: "Kabul et ve brief’i kapat", edit: "Düzenlemeye devam et" },
   { suffix: " — accept this work?", close: "Accept and close brief", edit: "Keep editing" },
 ];
 
 function isBriefAnswer(answer) {
-  return typeof answer === "string" && dialogs.some(d => answer === d.close || answer === d.edit || answer === d.later);
+  return typeof answer === "string" && dialogs.some(d => answer === d.close || answer === d.edit || answer === d.later || answer === d.review);
 }
 
 // Require the full set of labels for this version of the question.
 function briefChoice(question, options, answer, callId) {
   if (!callId || typeof question !== "string" || !Array.isArray(options)) return;
-  for (const { suffix, close, edit, later } of dialogs) {
+  for (const { suffix, close, edit, later, review } of dialogs) {
     if (!question.endsWith(suffix)) continue;
     const labels = later ? [close, edit, later] : [close, edit];
+    // Existing sessions may still show the original three options.
+    if (review && options.length === 4) labels.push(review);
     if (options.length !== labels.length || !labels.every(label => options.includes(label)) || !labels.includes(answer)) return;
-    return { title: question.slice(0, -suffix.length), close: answer === close, deferred: answer === later, id: key(callId) };
+    return { title: question.slice(0, -suffix.length), close: answer === close, deferred: answer === later, review: answer === review, id: key(callId) };
   }
 }
 
@@ -53,10 +56,33 @@ function openBriefs(text) {
   return briefs;
 }
 
+// A review is read-only. Never give the reviewer a stale or ambiguous target.
+function reviewRequest(root, matches) {
+  const brief = matches.length === 1 && matches[0];
+  if (!brief || !brief.pending || brief.section !== "## open briefs") {
+    return "Keep all briefs open. Ask which pending brief to review before delegating.";
+  }
+  const file = path.join(root, brief.file);
+  const folder = path.join(realPath(root), "project", "briefs");
+  if (!realPath(file).startsWith(folder + path.sep) || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
+    return "The pending brief is missing or outside project/briefs. Report it and stop without reviewing or editing.";
+  }
+  const instructions = fs.readFileSync(path.join(skillDir("idea"), "delivery-review.md"), "utf8").trim();
+  return `Idea review requested for ${JSON.stringify(brief.file)}.\n\n${instructions}`;
+}
+
 function recordAcceptance(input, root, store) {
   const file = grantFile(store, root, input.session_id);
   fs.rmSync(file, { force: true });
   const reply = normalize(input.prompt ?? "").replace(/^build:\s*/, "").replace(/[.!]+$/, "");
+  // The terminal can deliver the label as plain text rather than a dialog event.
+  const review = /^(?:idea incelesin|ask idea to review)(?::\s*(.+))?$/.exec(reply);
+  if (review && store.readRole(input.session_id) === "build") {
+    const matches = openBriefs(statusText(root)).filter(b => review[1]
+      ? [b.title, path.posix.basename(b.file)].some(s => normalize(s) === review[1])
+      : b.pending);
+    return reviewRequest(root, matches);
+  }
   const named = /^(?:kabul ediyorum|i accept):\s*(.+)$/.exec(reply);
   if (!named && !acceptance.test(reply.replace(commitSuffix, ""))) return;
   const open = openBriefs(fs.readFileSync(statusFile(root), "utf8"));
@@ -91,6 +117,7 @@ function recordChoice(input, root, store, choice) {
   }
   fs.mkdirSync(store.rolesDir(), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({ choice: choice.id }), { mode: 0o600 });
+  if (choice.review) return reviewRequest(root, matches);
   if (choice.deferred) return "Leave the brief open awaiting user acceptance. Stop without asking again or committing.";
   return choice.close ? "No unique pending brief matched. Keep all briefs open and clarify the target."
     : "Keep the brief open. Ask what needs to change if the user has not said.";

@@ -66,6 +66,11 @@ sequenceDiagram
     end
     Build->>Code: writes code and tests, runs the checks
     Build->>You: result, and what was not verified
+    opt user requests an Idea review
+        Build->>Idea: ask a separate reviewer to check the pending brief
+        Idea->>Build: evidence, gaps and unverified criteria
+        Build->>You: findings, then wait for your decision
+    end
     You->>Build: tried it, works. commit
     Build->>Project: removes the brief from "Open briefs"
     Build->>Project: updates wiki/deleting.md if behaviour changed
@@ -176,7 +181,9 @@ A small to-do list library with add, toggle and filter by tag.
 - A short note after the link says where a brief stands, such as `: phase 1 done, phase 2 next`. After the final phase, the note changes to `awaiting user acceptance`. A new session announces it with the title even if no commit was made.
 - If a local Markdown link has invalid percent encoding, startup reports the link and continues with the role and the open work.
 - ◆ 30 lines at most, otherwise you get a warning.
-- After the final checks pass, Build shows how to try the change and immediately asks about the brief by title. Choose **Accept and close brief**, **Keep editing** or **I'll test later**. Only acceptance closes it. Deferring, skipping or timing out leaves the brief open for later review. A choice never authorizes a commit. Claude checks the question and selected label. Codex checks the matching question and reply in the current session and turn. If verification fails, use a named acceptance in chat.
+- After the final checks pass, Build shows how to try the change and immediately asks about the brief by title. Choose **Accept and close brief**, **Keep editing**, **I'll test later** or **Ask Idea to review**. Only acceptance closes it. Deferring, skipping or timing out leaves the brief open for later review. A choice never authorizes a commit. Claude checks the question and selected label. Codex checks the matching question and reply in the current session and turn. If a close request cannot be verified, use a named acceptance in chat.
+- **Ask Idea to review** keeps the chat in Build and uses a separate agent, which consumes additional model usage. The reviewer is instructed to read the brief, implementation and tests, including local changes. It compares the goal and acceptance criteria with the evidence. Build reports gaps and anything still unverified, then waits. No fixes, closure, repeat dialog or commit follow from a review. If a separate reviewer is unavailable, Build reports that the review could not run.
+- In a terminal you can also type `Ask Idea to review: Search notes` or `Idea incelesin: Search notes`. Use the exact title or filename of an open brief awaiting acceptance. Without a name, only one brief may be pending.
 - The prompt hook recognizes direct replies such as `I accept` and `Denedim, çalışıyor`. With several open briefs, exactly one must carry the note `awaiting user acceptance` or `kullanıcı kabulü bekleniyor`. Otherwise the agent asks for the exact title or filename, for example `I accept: Search filter` or `Kabul ediyorum: Arama filtresi`. A commit request alone leaves all briefs open. Acceptance applies to one brief in the current project and session and expires on closure or the next prompt.
 - With active hooks, Edit, Write and direct apply_patch changes to the status file are checked before execution. While other open briefs need protection, use those tools for status updates. Recognized shell writes cannot be previewed and are refused. If a monitored script removes an open link unexpectedly, the agent pauses after the call and leaves the edits for review. Hooks cannot enforce these rules in a session that does not run them.
 - ◆ "Waiting to be tested" holds checks of work you accepted that can only be done later, on a device or with a key the agent does not have. The brief closes anyway; each line links to it and goes once you have checked it. A new session hears only how many there are.

@@ -1054,3 +1054,32 @@ test("both roles receive brief order and notes without loading deferred ideas at
     }
   }
 });
+
+test("Claude review leaves Build active, revokes an old grant and requires a unique pending brief", () => {
+  const row = "- [ ] [Counts](briefs/counts.md): awaiting user acceptance";
+  status("## Open briefs\n" + row);
+  fs.mkdirSync(path.join(root, "project/briefs"));
+  fs.writeFileSync(path.join(root, "project/briefs/counts.md"), "# Counts");
+  const question = "Counts is ready. How should we proceed?";
+  const options = ["Accept and close brief", "Keep editing", "I'll test later", "Ask Idea to review"].map(label => ({ label }));
+  const ask = (index, id, labels = options) => answer("", {
+    tool_use_id: id,
+    tool_input: { questions: [{ question, options: labels }] },
+    tool_response: { answers: { [question]: options[index].label } },
+  });
+  const blocked = () => denied("project/status.md", {
+    tool_name: "Edit", tool_input: { file_path: "project/status.md", old_string: row, new_string: "" },
+  });
+  assert.equal(ask(3, "wrong", options.slice(1)), null);
+  assert.match(ask(0, "close").hookSpecificOutput.additionalContext, /accepted only/);
+  assert.equal(blocked(), false);
+  const context = ask(3, "review").hookSpecificOutput.additionalContext;
+  assert.match(context, /Idea review requested for "project\/briefs\/counts.md"/);
+  assert.match(context, /Stay in Build/);
+  assert.equal(blocked(), true);
+  assert.equal(denied("src/app.js"), false);
+  assert.equal(ask(3, "review"), null);
+  status("## Open briefs\n" + row + "\n" + row.replace("counts.md", "other.md"));
+  assert.match(ask(3, "duplicate").hookSpecificOutput.additionalContext, /which pending brief/);
+  assert.equal(blocked(), true);
+});
