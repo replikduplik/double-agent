@@ -1083,3 +1083,33 @@ test("Claude review leaves Build active, revokes an old grant and requires a uni
   assert.match(ask(3, "duplicate").hookSpecificOutput.additionalContext, /which pending brief/);
   assert.equal(blocked(), true);
 });
+
+test("Claude can request an Idea review after a warning without relaxing acceptance", () => {
+  const row = "- [ ] [Tags on notes](briefs/tags.md): awaiting user acceptance";
+  const other = "- [ ] [Search notes](briefs/search.md): awaiting user acceptance";
+  status("## Open briefs\n" + row + "\n" + other);
+  fs.mkdirSync(path.join(root, "project/briefs"));
+  fs.writeFileSync(path.join(root, "project/briefs/tags.md"), "# Tags on notes");
+  const question = "Tags on notes, status.md'de kabul bekliyor görünüyor, ama kodu bu dalda yok. Nasıl devam edelim?";
+  const options = ["Kabul et ve brief’i kapat", "Düzenlemeye devam et", "Daha sonra deneyeceğim", "Idea incelesin"].map(label => ({ label }));
+  const ask = (id, title = question, index = 3, labels = options) => answer("", {
+    tool_use_id: id,
+    tool_input: { questions: [{ question: title, options: labels }] },
+    tool_response: { answers: { [title]: options[index].label } },
+  });
+  const blocked = () => denied("project/status.md", {
+    tool_name: "Edit", tool_input: { file_path: "project/status.md", old_string: row, new_string: "" },
+  });
+  assert.equal(ask("close", question, 0), null);
+  assert.equal(blocked(), true);
+  assert.equal(ask("partial", question, 3, options.slice(1)), null);
+  const context = ask("review")?.hookSpecificOutput.additionalContext;
+  assert.match(context, /Idea review requested for "project\/briefs\/tags.md"/);
+  assert.equal(blocked(), true);
+  assert.equal(ask("review"), null);
+  for (const title of ["Tags on notes export, devam mı?", "Tags on notes, Search notes ile birlikte incelensin mi?", "Başka bir iş?"]) {
+    assert.doesNotMatch(ask(title, title)?.hookSpecificOutput.additionalContext ?? "", /Idea review requested/);
+  }
+  status("## Open briefs\n" + row.replace(": awaiting user acceptance", ""));
+  assert.doesNotMatch(ask("not-pending")?.hookSpecificOutput.additionalContext ?? "", /Idea review requested/);
+});

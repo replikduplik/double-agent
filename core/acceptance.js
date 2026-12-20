@@ -31,11 +31,14 @@ function isBriefAnswer(answer) {
 function briefChoice(question, options, answer, callId) {
   if (!callId || typeof question !== "string" || !Array.isArray(options)) return;
   for (const { suffix, close, edit, later, review } of dialogs) {
-    if (!question.endsWith(suffix)) continue;
+    const standard = question.endsWith(suffix);
+    // A warning can replace the completion sentence only for a read-only review.
+    if (!standard && (!review || answer !== review)) continue;
     const labels = later ? [close, edit, later] : [close, edit];
     // Existing sessions may still show the original three options.
     if (review && options.length === 4) labels.push(review);
     if (options.length !== labels.length || !labels.every(label => options.includes(label)) || !labels.includes(answer)) return;
+    if (!standard) return { review: true, reviewQuestion: question, id: key(callId) };
     return { title: question.slice(0, -suffix.length), close: answer === close, deferred: answer === later, review: answer === review, id: key(callId) };
   }
 }
@@ -107,11 +110,24 @@ function readGrant(file) {
   }
 }
 
+// Require the exact leading link title and a separator. Never guess from a
+// lone pending brief, a partial title or a question naming another brief.
+function reviewTargets(briefs, question) {
+  const matches = briefs.filter(({ title }) => question.startsWith(title) &&
+    /^(?:$|[,.:;!?](?:\s|$)|\s+[—–-]\s)/u.test(question.slice(title.length)));
+  if (matches.length !== 1) return [];
+  const rest = normalize(question.slice(matches[0].title.length));
+  if (briefs.some(b => b !== matches[0] && rest.includes(normalize(b.title)))) return [];
+  return matches;
+}
+
 function recordChoice(input, root, store, choice) {
   if (!choice || store.readRole(input.session_id) !== "build") return;
   const file = grantFile(store, root, input.session_id);
   if (readGrant(file)?.choice === choice.id) return;
-  const matches = openBriefs(statusText(root)).filter(b => b.title === choice.title);
+  const briefs = openBriefs(statusText(root));
+  const matches = choice.reviewQuestion ? reviewTargets(briefs, choice.reviewQuestion)
+    : briefs.filter(b => b.title === choice.title);
   if (choice.close && matches.length === 1 && matches[0].pending) {
     return grant(input, store, file, matches[0], choice.id);
   }

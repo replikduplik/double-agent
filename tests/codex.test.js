@@ -915,3 +915,21 @@ test("typed review requests require one pending target and never mean acceptance
   say("idea: discuss");
   assert.equal(say("Ask Idea to review"), "");
 });
+
+test("Codex checks the original warning dialog before forwarding a review", () => {
+  setBriefs(pendingBrief, secondBrief);
+  fs.mkdirSync(path.join(root, "project/briefs"));
+  fs.writeFileSync(path.join(root, "project/briefs/counts.md"), "# Counts");
+  const options = ["Accept and close brief", "Keep editing", "I'll test later", "Ask Idea to review"];
+  const { file, question, event, write } = questionLog(options[3], "Counts — implementation missing. How should we proceed?", options);
+  const check = () => run("guard.js", {
+    tool_name: "exec_command", tool_input: { command: "git status --short" }, transcript_path: file,
+  });
+  write(question, event);
+  assert.equal(decide("apply_patch", changeBrief(pendingBrief), { transcript_path: file, turn_id: "other" }), "deny");
+  write({ ...question, payload: { ...question.payload, arguments: question.payload.arguments.replace("Counts", "Priority") } }, event);
+  assert.equal(check().stdout, "");
+  write(question, event);
+  assert.match(JSON.parse(check().stdout).hookSpecificOutput.additionalContext, /Idea review requested for "project\/briefs\/counts.md"/);
+  assert.equal(decide("apply_patch", changeBrief(pendingBrief), { transcript_path: file }), "deny");
+});
