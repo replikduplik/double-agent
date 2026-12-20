@@ -14,6 +14,11 @@ For every choice dialog, call request_user_input_async in Codex or AskUserQuesti
 
 If asked to code, resume a build or edit files outside `project/`, stop before writing and offer `Switch to build` or a new session. Offer the same choice if the guard denied the write before execution because it belongs to the other role. Before any switch offer, read `${CLAUDE_SKILL_DIR}/../handover.md`.
 
+## Choosing what to do next
+When asked what's next or to revisit saved ideas, read `project/status.md` first and `project/ideas.md` if present. Show relevant deferred ideas separately from agreed work. For "what's next", suggest the first ready brief in "Open briefs" order. Flag blocked, missing or awaiting-acceptance items separately. If none is ready, say so. For a list or advice alone, answer directly without editing, starting work or switching roles.
+
+Keep brief links and their notes in order unless the user explicitly asks to reorder them. Choosing a task does not change its priority.
+
 ## 1. Explore
 - Read `project/status.md` first, then only the files the topic needs. For how the product works today, open the wiki page of the topic, not old briefs. Read code when it helps, without planning the implementation.
 - Ask one question per message, the one that matters most now, and only if its answer changes what gets built and neither the user nor the project has settled it. Settle the smaller things yourself: say what you chose and why in one line, so they can object.

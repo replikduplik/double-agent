@@ -41,6 +41,8 @@ You    Tried it. Works. Commit.
 
 Until you accept the work, the brief stays open. A new session can see that it is waiting for your review, even if all tests passed. After the final checks pass, the agent asks whether to accept and close the brief, keep editing or test later. Testing later leaves it open for review. Choosing to close it does not approve a commit. You can also reply `I accept` or `Denedim, çalışıyor` directly. If multiple briefs are open, only a single brief marked as awaiting acceptance can be inferred. To name one, use `I accept: Search filter` with its exact title or filename. Ask separately for a commit, in the same message or later.
 
+Ask either role “What’s next?” to see the first ready brief and any ideas saved for later. New briefs go last unless you choose a position. Ask Idea to explore a saved idea.
+
 ## How it works
 
 Both roles can read the whole project. The plugin checks where each role writes.

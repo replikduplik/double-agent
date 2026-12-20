@@ -18,6 +18,11 @@ Read each file every time, before you start:
 - Before you write a plan: `${CLAUDE_SKILL_DIR}/plan.md`
 - Before every commit: `${CLAUDE_SKILL_DIR}/commit.md`
 
+## Choosing what to do next
+When asked what's next or to revisit saved ideas, read `project/status.md` first and `project/ideas.md` if present. Show relevant deferred ideas separately from agreed work. For "what's next", suggest the first ready brief in "Open briefs" order. Flag blocked, missing or awaiting-acceptance items separately. If none is ready, say so. For a list or advice alone, answer directly without editing, starting work or switching roles. Leave evaluation of deferred ideas to Idea.
+
+Keep brief links and their notes in order unless the user explicitly asks to reorder them. Choosing a task does not change its priority.
+
 ## Starting
 - Before editing, note existing staged and unstaged changes in the files you will touch. Preserve them separately from your work.
 - Read `project/status.md` and the brief of the task, then only the files the task needs. `project/wiki/` says how the product works today, one page per topic; open the page of your topic instead of searching old briefs or reports. If a page and the code disagree, ask the user which one is right.

@@ -70,3 +70,15 @@ test("Build offers acceptance immediately after final checks in both tools", () 
   assert.match(text, /I'll test later/);
   assert.match(text, /The choice grants no commit permission/);
 });
+
+test("both roles distinguish deferred ideas from ready briefs in list order", () => {
+  const rules = ["idea", "build"].map(role => roleText(role).split("## Choosing what to do next\n")[1].split("\n##")[0]);
+  for (const rule of rules) {
+    assert.match(rule, /project\/status\.md.*project\/ideas\.md.*if present/);
+    assert.match(rule, /first ready brief in "Open briefs" order/);
+    assert.match(rule, /unless the user explicitly asks to reorder/);
+  }
+  assert.match(rules[1], /Leave evaluation of deferred ideas to Idea/);
+  const writing = fs.readFileSync(path.join(skillDir("idea"), "write.md"), "utf8");
+  assert.match(writing, /Append each new brief to the end.*unless the user specifies a position/);
+});

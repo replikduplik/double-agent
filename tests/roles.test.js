@@ -1026,3 +1026,31 @@ test("Claude can inspect a first commit with find and ls without allowing writes
   assert.equal(blocked(inspect), false);
   assert.equal(blocked(inspect.replace("ls -ld", "touch")), true);
 });
+
+test("both roles receive brief order and notes without loading deferred ideas at startup", () => {
+  const project = path.join(root, "project");
+  fs.mkdirSync(path.join(project, "briefs"));
+  for (const file of ["tags", "search", "archive"]) {
+    fs.writeFileSync(path.join(project, "briefs", file + ".md"), "# " + file);
+  }
+  fs.writeFileSync(path.join(project, "ideas.md"), "- Voice notes for later\n");
+  const rows = [
+    "- [ ] [Tags](briefs/tags.md): awaiting user acceptance",
+    "- [ ] [Search](briefs/search.md): phase 2 next",
+    "- [ ] [Archive](briefs/archive.md)",
+  ];
+  for (const role of ["idea", "build"]) {
+    setRole(role);
+    for (const order of [rows, [rows[2], rows[0], rows[1]]]) {
+      status("## Open briefs\n" + order.join("\n") + "\n");
+      const out = start();
+      const context = out.hookSpecificOutput.additionalContext;
+      assert.doesNotMatch(JSON.stringify(out), /Voice notes for later/);
+      const lines = context.split("Open briefs:\n")[1].split("\n").slice(0, 3);
+      assert.deepEqual(lines, order.map(row => {
+        const [, title, file, note] = row.match(/\[([^\]]+)\]\(([^)]+)\)(?:: (.+))?$/);
+        return "- " + title + (note ? " (" + note + ")" : "") + ": project/" + file;
+      }));
+    }
+  }
+});
