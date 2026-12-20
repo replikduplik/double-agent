@@ -4,6 +4,7 @@ const path = require("node:path");
 const { findViolation, realPath, shellTargets, usesLayout } = require("../core/guard.js");
 const store = require("./role-store.js");
 const { checkHandover } = require("../core/brief-handover.js");
+const { checkCommitLinks } = require("../core/commit-links.js");
 const { checkStatus } = require("../core/acceptance.js");
 const { pauseReason, beforeTool, afterTool } = require("../core/change-check.js");
 
@@ -39,6 +40,8 @@ function check() {
   if (input.tool_name === "Bash") {
     const result = shellTargets(input.tool_input.command, input.cwd, root);
     if (result.reason) return result.reason;
+    const issue = checkCommitLinks(input.tool_input.command, root, input.cwd);
+    if (issue) return issue;
     targets = result.targets;
   } else {
     targets = [path.resolve(input.cwd, input.tool_input.file_path ?? input.tool_input.notebook_path)];

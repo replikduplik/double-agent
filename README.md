@@ -39,7 +39,7 @@ Agent  Deleted tasks now appear in Trash. Restore puts them back
 You    Tried it. Works. Commit.
 ```
 
-Until you accept the work, the brief stays open. A new session can see that it is waiting for your review, even if all tests passed. If you say “Looks great” while a brief awaits review, the agent offers to close it or keep editing. Choosing to close it does not approve a commit. You can also reply `I accept` or `Denedim, çalışıyor` directly. If multiple briefs are open, only a single brief marked as awaiting acceptance can be inferred. To name one, use `I accept: Search filter` with its exact title or filename. Ask separately for a commit, in the same message or later.
+Until you accept the work, the brief stays open. A new session can see that it is waiting for your review, even if all tests passed. After the final checks pass, the agent asks whether to accept and close the brief, keep editing or test later. Testing later leaves it open for review. Choosing to close it does not approve a commit. You can also reply `I accept` or `Denedim, çalışıyor` directly. If multiple briefs are open, only a single brief marked as awaiting acceptance can be inferred. To name one, use `I accept: Search filter` with its exact title or filename. Ask separately for a commit, in the same message or later.
 
 ## How it works
 
@@ -66,7 +66,7 @@ You need Node.js. Run the command for your tool in the project’s terminal. If 
 
 ### Claude Code
 
-Requires Claude Code 2.1.295 or later.
+Requires Claude Code 2.1.346 or later.
 
 ```bash
 claude plugin install double-agent --marketplace replikduplik/double-agent --scope project
@@ -118,6 +118,8 @@ In Codex, rerun the installation command to update. Codex asks you to trust the 
 ## Good to know
 
 This is an early personal project. Ideas and bug reports are welcome. See [how double-agent was tested](https://replikduplik.github.io/double-agent/tests.html).
+
+A generic **Commit changes** reply should keep the last agreed scope. Before committing, the agent compares the selected lines with earlier edits. If a new link from a brief, decision or status file points to a Markdown file missing from the proposed commit, the agent asks whether to include it or fix the link. See [commit scope and links](docs/workflow.md#commit-scope-and-links).
 
 When Git cannot list the files a guarded command would change, the guard stops the command. It also stops unsupported options in `git apply` and `git clean` previews. In Codex, recognized writes to the session records are blocked in both roles.
 

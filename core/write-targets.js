@@ -14,6 +14,16 @@ const LAST_OPERAND = new Set(["cp", "install", "ln", "rsync"]);
 const IN_PLACE_EDITORS = new Set(["sed", "gsed", "perl"]);
 const SHELLS = new Set(["sh", "bash", "zsh", "dash"]);
 
+// Recognize a complete listing action without running find or trusting
+// arbitrary programs named ls. The caller checks every other action too.
+function isFindListing(args, start) {
+  let i = start;
+  if (!["ls", "/bin/ls", "/usr/bin/ls"].includes(args[i++]?.text)) return false;
+  while (/^-[aldAhi1]+$/.test(args[i]?.text)) i++;
+  if (args[i]?.text === "--") i++;
+  return args[i]?.text === "{}" && ["+", ";"].includes(args[i + 1]?.text);
+}
+
 // Returns absolute paths. Throws ParseError when the command cannot be read.
 function writeTargets(command, cwd, vars = {}) {
   if (typeof command !== "string") throw new ParseError("expected a shell command string");
@@ -26,7 +36,7 @@ function writeTargets(command, cwd, vars = {}) {
       const file = resolveWord(word, dir, known);
       if (!file) throw new ParseError("unknown write target");
       if (git && word.text.startsWith(":")) throw new ParseError("unsupported Git pathspec");
-      if (word.glob || ((git || (word.dynamic && !word.quoted)) && /[*?\[]/.test(file))) {
+      if (word.glob || ((git || (word.dynamic && !word.quoted)) && /[[*?]/.test(file))) {
         const matches = globTargets(file);
         if (!matches.length) throw new ParseError("unresolved write pattern");
         targets.push(...matches);
@@ -81,7 +91,9 @@ function writeTargets(command, cwd, vars = {}) {
         throw new ParseError("invalid patch input");
       }
     } else if (name === "find") {
-      if (args.some(arg => ["-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprintf"].includes(arg.text))) {
+      if (args.some((arg, i) => arg.text === "-exec"
+        ? !isFindListing(args, i + 1)
+        : ["-delete", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls"].includes(arg.text))) {
         throw new ParseError("find selects targets at runtime");
       }
     } else if (name === "xargs") {

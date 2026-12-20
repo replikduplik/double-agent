@@ -4,6 +4,16 @@ What happens at each step, which file is written, who writes it and what it look
 
 One example runs through the whole page: making deleted to-dos recoverable.
 
+## Commit scope and links
+
+The agent compares earlier edits with the lines selected for the commit. For example, if you left a comment beside the restore function, the agent leaves the comment out and keeps it on disk. If the scope is unclear, the agent asks you. It reports any unresolved review findings before handing work back.
+
+Claude Desktop can send a generic request when you select **Commit changes**. The prompt hook reminds the agent to keep the last agreed scope. For example, if you agreed to commit two source files, the agent should leave unrelated setup files alone, even on the first commit. If the scope is missing or conflicting, the agent should ask before staging. This relies on the agent reading the conversation.
+
+Both tools check new relative inline links to Markdown files in staged briefs, decisions and `project/status.md`. A question file that exists only on your computer would leave readers with a broken link. The guard stops the commit so you can choose whether to include the file or correct the link. Stage the approved changes separately, then commit without file arguments or automatic staging.
+
+The check covers recognized Git commands and compares link destinations with the previous version. It skips unchanged destinations, external URLs and code examples. It does not validate anchors, reference-style links or commits made outside the tools.
+
 ## When a write stops
 
 If a write target is unclear, give the agent the exact file path. The role rules still apply. If a script changes a protected brief during a build, the agent reports the path and waits for your next message. Review the change before deciding what to keep. The agent never rolls it back automatically.
@@ -158,7 +168,7 @@ A small to-do list library with add, toggle and filter by tag.
 - A short note after the link says where a brief stands, such as `: phase 1 done, phase 2 next`. After the final phase, the note changes to `awaiting user acceptance`. A new session announces it with the title even if no commit was made.
 - If a local Markdown link has invalid percent encoding, startup reports the link and continues with the role and the open work.
 - ◆ 30 lines at most, otherwise you get a warning.
-- For positive feedback with unclear acceptance, Build asks about the pending brief by title. Choose **Accept and close brief** to close it or **Keep editing** to leave it open. Skipping leaves it open. A choice never authorizes a commit. Claude checks the question and selected label. Codex checks the matching question and reply in the current session and turn. If verification fails, use a named acceptance in chat.
+- After the final checks pass, Build shows how to try the change and immediately asks about the brief by title. Choose **Accept and close brief**, **Keep editing** or **I'll test later**. Only acceptance closes it. Deferring, skipping or timing out leaves the brief open for later review. A choice never authorizes a commit. Claude checks the question and selected label. Codex checks the matching question and reply in the current session and turn. If verification fails, use a named acceptance in chat.
 - The prompt hook recognizes direct replies such as `I accept` and `Denedim, çalışıyor`. With several open briefs, exactly one must carry the note `awaiting user acceptance` or `kullanıcı kabulü bekleniyor`. Otherwise the agent asks for the exact title or filename, for example `I accept: Search filter` or `Kabul ediyorum: Arama filtresi`. A commit request alone leaves all briefs open. Acceptance applies to one brief in the current project and session and expires on closure or the next prompt.
 - With active hooks, Edit, Write and direct apply_patch changes to the status file are checked before execution. While other open briefs need protection, use those tools for status updates. Recognized shell writes cannot be previewed and are refused. If a monitored script removes an open link unexpectedly, the agent pauses after the call and leaves the edits for review. Hooks cannot enforce these rules in a session that does not run them.
 - ◆ "Waiting to be tested" holds checks of work you accepted that can only be done later, on a device or with a key the agent does not have. The brief closes anyway; each line links to it and goes once you have checked it. A new session hears only how many there are.

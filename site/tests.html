@@ -32,6 +32,7 @@
 
 <section class="band ask"><div class="in"><h2>Checked on every change</h2>
 <p class="lead">A set of automatic checks runs on Linux with two Node versions and on Windows whenever the code changes, and on macOS before every commit. They make sure each role writes only in its own area, that switching roles works, that the installer never overwrites what you already have, and that the buttons in Claude Code show the right role.</p>
+<p class="lead">All ten status row tests passed locally on Claude Code 2.1.346 and 2.1.353. Version 2.1.295 could not load the row. The plugin now requires 2.1.346 or later.</p>
 <p class="lead">The guard was also fed 13,125 real commands from earlier sessions, without running any of them. It could not read one; none made it crash.</p>
 <p class="lead">Whether the agents follow their instructions is checked too: a small sample project is built, one message goes to a fresh session, and the response is graded, usually over three runs. After changing an instruction, this shows whether the agent still writes no code in an idea talk, plans before a large task, and runs the checks before it commits.</p>
 </div></section>
@@ -59,6 +60,8 @@
 <p class="lead">Trials are there to find these. Each was fixed and tried again.</p>
 <ul class="list">
 <li><b>The agent made up a reason</b><span>When an open question was closed, it wrote the decision without asking and invented why. Now it stops and asks; two tries out of two.</span></li>
+<li><b>A shortcut lost the file list</b><span>Claude Desktop sent a generic commit request after a two-file proposal. The agent asked about seven files. The plugin now reminds it to keep the agreed scope. In a live trial, typing the same message preserved the two-file scope. The button itself was not retested.</span></li>
+<li><b>A brief linked to a local question</b><span>In a sample repository, both tools stopped the commit until the question file was staged. A separate Claude trial could not confirm whether an earlier comment stayed out of the commit.</span></li>
 <li><b>A malformed link interrupted startup</b><span>Both tools now report the bad link and keep the role and open briefs. In one Claude trial the agent identified all three without opening a file.</span></li>
 <li><b>The status page fell behind</b><span>After a commit in a real project, it still said there was no code. A rule was added; two sample projects out of two then kept it current.</span></li>
 <li><b>A commit slipped past the wiki reminder</b><span>Codex committed by naming the files, which the reminder did not see. It now counts them, in both tools.</span></li>

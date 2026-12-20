@@ -50,7 +50,7 @@
 
 <section class="band ask"><div class="in"><h2>When the usual path doesn’t fit</h2><div class="forks">
 <div><h3>Something is unclear</h3><p>The build agent stops, asks you and carries on with your answer.</p></div>
-<div><h3>You need time to think</h3><p>It writes the question to <code>docs/questions/</code>. Every new session reminds you until it is answered.</p></div>
+<div><h3>You need time to think</h3><p>It writes the question to <code>docs/questions/</code>. Every new session reminds you until it is answered. If a new brief links to a question missing from the commit, the agent asks whether to include it or fix the link.</p></div>
 <div><h3>You have to stop halfway</h3><p>In Claude Code, press <b>Save progress</b> above the prompt before you clear. The next session tells you where you were and goes on in the same role. In Codex, ask the agent to note in <code>status.md</code> where you are; a new session reads it and starts as the build agent.</p></div>
 <div><h3>The other role handles your request</h3><p>Ask build to record a decision or idea to fix a typo in code. You choose whether to switch here or start a new session with the request. In Codex, choose <b>Not now</b> to stay in the current role. After two minutes without an answer, look for the question and choices in chat. If the agent cannot open a chat, it gives you a message to paste.</p></div>
 <div><h3>The task is tiny</h3><p>Skip all of this. For a typo or a one-file fix, ask for it in a new session. No brief needed.</p></div>
@@ -58,7 +58,7 @@
 
 <section class="band"><div class="in"><h2>Claude Code, Codex or both</h2><p class="lead">Each tool runs the whole round on its own. With both, they share <code>project/</code>, so you can talk an idea through in one and build it in the other.</p>
 <div class="tools">
-<div><h3>Claude Code</h3><ul><li>A plugin installed in the project, not for your whole account, so its hooks run only there. Commit <code>.claude/settings.json</code> and everyone who clones the project is offered it.</li><li>Buttons above the prompt: <b>Save progress</b> and <b>Switch to idea</b> or <b>build</b>.</li><li>Needs Claude Code 2.1.295 or later.</li></ul></div>
+<div><h3>Claude Code</h3><ul><li>A plugin installed in the project, not for your whole account, so its hooks run only there. Commit <code>.claude/settings.json</code> and everyone who clones the project is offered it.</li><li>Buttons above the prompt: <b>Save progress</b> and <b>Switch to idea</b> or <b>build</b>.</li><li>Needs Claude Code 2.1.346 or later.</li></ul></div>
 <div><h3>Codex</h3><ul><li>The installer puts the rules in <code>.codex/</code>. Commit them to share them with your team.</li><li>Switch roles in the same chat with <code>idea:</code> or <code>build:</code>. Use these if a question disappears or a switch is unconfirmed.</li><li>Needs pnpm and git in the project.</li></ul></div>
 </div></div></section>
 
@@ -121,7 +121,7 @@ const S=[
   return todos.map((t) =>
     t.id === id ? { ...t, deleted: true } : t);
 }`]},
-{r:1,k:'You try it',w:'Only you can accept',t:'You try it: finished means accepted',n:'If something is off, say so and it goes back to building. If you say “Looks great”, choose whether to accept the brief or keep editing. A commit request alone leaves it open. If several briefs await acceptance, name one with “I accept: Restorable delete”. A check that needs a phone or a key you do not have yet can wait in the status page, so the brief still closes.',
+{r:1,k:'You try it',w:'Only you can accept',t:'You try it: finished means accepted',n:'If something is off, say so and it goes back to building. After the final checks pass, choose whether to accept the brief, keep editing or test later. A commit request alone leaves it open. If several briefs await acceptance, name one with “I accept: Restorable delete”. A check that needs a phone or a key you do not have yet can wait in the status page, so the brief still closes.',
  m:[['you','Tried it, works. Commit.']],f:{},d:['The brief stays open until you accept the work.',open]},
 {r:1,k:'Close',w:'The commit names its brief',t:'Close: code and reason stay linked',n:'The brief leaves the open list. Code, tests, the status page and a wiki page that says how deleting works now go into one commit whose last line names the brief.',
  m:[['c','Committed. No open briefs left.']],f:{status:'com',wiki:'new',src:'com',test:'com'},d:['The commit message',`feat: restorable delete of to-dos

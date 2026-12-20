@@ -153,3 +153,13 @@ test('a project without the layout gets no row', async ($, on) => {
   expect(await ui.find({ type: 'Button' })).toBe(undefined)
   await ui.unmount()
 })
+
+test('localized headings and malformed rows match session startup', async ($, on) => {
+  const status = '## Açık işler\r\n- [ ] [Search](./briefs/search.md)\r\n- [x] [Done](briefs/old.md)\r\n- [ ] [Broken](briefs/b.md\r\n## Sorular\r\n- [ ] [Limit](../docs/questions/limit.md)\r\n'
+  engine(on, { '/app/project/status.md': status })
+  await $.session.start(START)
+  const ui = await $.ui.mount(BAND)
+  const open = await ui.find({ type: 'Text', text: /open/ })
+  expect(open?.text.trim()).toBe('· open brief: Search · open question: Limit')
+  await ui.unmount()
+})

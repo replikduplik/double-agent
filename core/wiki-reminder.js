@@ -3,7 +3,7 @@
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
-const { ParseError, splitCommand, tokenize } = require("./shell.js");
+const { gitCalls, commitPaths } = require("./git-calls.js");
 
 // The reason to give the agent, or null to let the command run. sessionFile comes from the tool's role store.
 // cwd is where the command runs, for the paths a commit names.
@@ -35,38 +35,6 @@ function forgetsWiki(command, root, cwd) {
   if (named.length > 0) files.push(...git(root, "diff", "--name-only", "--relative", "--", ...named));
   const isCode = (file) => !/^(project|docs)\//.test(file) && !file.endsWith(".md");
   return files.some(isCode) && !files.some((file) => file.startsWith("project/wiki/"));
-}
-
-// Options of git commit that take the next word as their value.
-const VALUE_OPTIONS = new Set(["-m", "-F", "-C", "-c", "-t", "--message", "--file", "--author", "--date", "--template", "--reuse-message", "--reedit-message", "--fixup", "--squash", "--cleanup", "--trailer"]);
-
-// The paths a commit names: everything after `--`, and words that are not options or their values.
-function commitPaths(args) {
-  const paths = [];
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--") return [...paths, ...args.slice(i + 1)];
-    if (VALUE_OPTIONS.has(args[i])) i++;
-    else if (!args[i].startsWith("-")) paths.push(args[i]);
-  }
-  return paths;
-}
-
-// The git commands in the line, such as { name: "commit", args: ["-m", "…"] }.
-function gitCalls(command) {
-  let segments;
-  try {
-    segments = tokenize(command);
-  } catch (err) {
-    if (err instanceof ParseError) return []; // the guard reports it
-    throw err;
-  }
-  return segments.flatMap((words) => {
-    const parts = splitCommand(words);
-    if (!parts || path.basename(parts.cmd.text) !== "git") return [];
-    const args = parts.args.map((word) => word.text);
-    const at = args.findIndex((arg) => arg === "commit" || arg === "add");
-    return at === -1 ? [] : [{ name: args[at], args: args.slice(at + 1) }];
-  });
 }
 
 function git(root, ...args) {

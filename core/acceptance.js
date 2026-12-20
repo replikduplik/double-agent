@@ -15,21 +15,25 @@ const acceptance = /^(?:denedim[, ]+çalışıyor|kabul ediyorum|i accept|i test
 const commitSuffix = /[,.! ]+(?:ama |but )?(?:henüz )?(?:commit etme|commit et|commit edelim|don't commit|do not commit|commit it|commit)$/;
 
 const dialogs = [
+  { suffix: " tamamlandı. Nasıl devam edelim?", close: "Kabul et ve brief’i kapat", edit: "Düzenlemeye devam et", later: "Daha sonra deneyeceğim" },
+  { suffix: " is ready. How should we proceed?", close: "Accept and close brief", edit: "Keep editing", later: "I'll test later" },
+  // A session started before an update may still have the two-choice prompt.
   { suffix: " işini kabul ediyor musun?", close: "Kabul et ve brief’i kapat", edit: "Düzenlemeye devam et" },
   { suffix: " — accept this work?", close: "Accept and close brief", edit: "Keep editing" },
 ];
 
 function isBriefAnswer(answer) {
-  return dialogs.some(d => answer === d.close || answer === d.edit);
+  return typeof answer === "string" && dialogs.some(d => answer === d.close || answer === d.edit || answer === d.later);
 }
 
-// Require the actual question and its two options, not just a matching answer.
+// Require the full set of labels for this version of the question.
 function briefChoice(question, options, answer, callId) {
-  if (!callId || typeof question !== "string" || !Array.isArray(options) || options.length !== 2) return;
-  for (const { suffix, close, edit } of dialogs) {
-    if (!question.endsWith(suffix) || !options.includes(close) || !options.includes(edit)) continue;
-    if (answer !== close && answer !== edit) return;
-    return { title: question.slice(0, -suffix.length), close: answer === close, id: key(callId) };
+  if (!callId || typeof question !== "string" || !Array.isArray(options)) return;
+  for (const { suffix, close, edit, later } of dialogs) {
+    if (!question.endsWith(suffix)) continue;
+    const labels = later ? [close, edit, later] : [close, edit];
+    if (options.length !== labels.length || !labels.every(label => options.includes(label)) || !labels.includes(answer)) return;
+    return { title: question.slice(0, -suffix.length), close: answer === close, deferred: answer === later, id: key(callId) };
   }
 }
 
@@ -87,6 +91,7 @@ function recordChoice(input, root, store, choice) {
   }
   fs.mkdirSync(store.rolesDir(), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({ choice: choice.id }), { mode: 0o600 });
+  if (choice.deferred) return "Leave the brief open awaiting user acceptance. Stop without asking again or committing.";
   return choice.close ? "No unique pending brief matched. Keep all briefs open and clarify the target."
     : "Keep the brief open. Ask what needs to change if the user has not said.";
 }

@@ -4,6 +4,7 @@
 const path = require("node:path");
 const { findViolation, realPath, shellTargets } = require("../core/guard.js");
 const { rememberChoice, checkHandover } = require("../core/brief-handover.js");
+const { checkCommitLinks } = require("../core/commit-links.js");
 const { checkStatus, recordChoice } = require("../core/acceptance.js");
 const { pauseReason, beforeTool, afterTool } = require("../core/change-check.js");
 const { wikiReminder } = require("../core/wiki-reminder.js");
@@ -68,6 +69,8 @@ function check(input, root, roles) {
   } else if (SHELL_TOOLS.has(input.tool_name)) {
     const result = shellTargets(input.tool_input.command, input.cwd, root, { CODEX_HOME: codexHome });
     if (result.reason) return result.reason;
+    const issue = checkCommitLinks(input.tool_input.command, root, input.cwd);
+    if (issue) return issue;
     targets = result.targets;
   } else {
     return null; // other tools write no project files

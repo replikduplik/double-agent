@@ -33,7 +33,7 @@ function gitRoot(cwd) {
 
 // Adds the template's entries to the hooks Codex already has; an entry already there is kept once.
 function mergeHooks(existing, template) {
-  const merged = { ...existing, hooks: { ...(existing.hooks ?? {}) } };
+  const merged = { ...existing, hooks: { ...existing.hooks } };
   for (const [event, entries] of Object.entries(template.hooks)) {
     const list = [...(merged.hooks[event] ?? [])];
     for (const entry of entries) {

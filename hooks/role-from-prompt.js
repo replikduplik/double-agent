@@ -3,12 +3,13 @@
 // If this fails, the message still goes through with a warning: the guard keeps enforcing the
 // areas, and a blocked prompt would leave the user unable even to ask for help.
 const fs = require("node:fs");
+const path = require("node:path");
 
 try {
   const store = require("./role-store.js");
   const { recordAcceptance } = require("../core/acceptance.js");
   const { resume } = require("../core/change-check.js");
-  const { roleText } = require("../core/role-text.js");
+  const { roleText, skillDir } = require("../core/role-text.js");
   const { classifyPrefix, diagnosticContext } = require("../core/role-switch.js");
   const { usesLayout } = require("../core/guard.js");
 
@@ -19,7 +20,14 @@ try {
     if (input.prompt?.trim()) resume(store, input.session_id);
     const current = store.readForPrompt(input.session_id, prefixRole);
     const role = prefixRole ?? current.role;
-    const guidance = recordAcceptance(input, process.env.CLAUDE_PROJECT_DIR, store) ?? (diagnostic ? diagnosticContext(role) : "");
+    let guidance = recordAcceptance(input, process.env.CLAUDE_PROJECT_DIR, store) ?? (diagnostic ? diagnosticContext(role) : "");
+    // Desktop sends a generic message even after an offer naming specific files.
+    if (/^commit (?:changes|the working tree changes with a sensible message)\.?$/i.test(input.prompt?.trim())) {
+      const dir = skillDir(role);
+      const rules = path.join(dir, role === "build" ? "commit.md" : "write.md");
+      const scope = fs.readFileSync(path.join(dir, "..", "commit-scope.md"), "utf8");
+      guidance = `Read ${rules.split(path.sep).join("/")} in a separate step before inspecting changes. Apply the following rules to this commit.\n\n${scope}`;
+    }
     if (role !== current.role || current.isNew) {
       store.writeRole(input.session_id, role);
       const how = prefixRole

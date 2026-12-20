@@ -972,3 +972,57 @@ test("Claude blocks the handover offer before the requested brief commit", () =>
   assert.equal(ready.status, 0, ready.stderr);
   assert.equal(ready.stdout, "");
 });
+
+test("localized headings and malformed rows match the Claude status row", () => {
+  const status = '## Açık işler\r\n- [ ] [Search](./briefs/search.md)\r\n- [x] [Done](briefs/old.md)\r\n- [ ] [Broken](briefs/b.md\r\n## Sorular\r\n- [ ] [Limit](../docs/questions/limit.md)\r\n';
+  fs.writeFileSync(path.join(root, "project/status.md"), status);
+  const { systemMessage } = start();
+  assert.match(systemMessage, /1 open brief\(s\): Search/);
+  assert.match(systemMessage, /1 open question\(s\): Limit/);
+  assert.doesNotMatch(systemMessage, /Done|Broken/);
+});
+
+test("Claude completion dialog distinguishes deferral from editing and acceptance", () => {
+  const row = "- [ ] [Counts](briefs/counts.md): awaiting user acceptance";
+  status("## Open briefs\n" + row);
+  const question = "Counts is ready. How should we proceed?";
+  const options = ["Accept and close brief", "Keep editing", "I'll test later"].map(label => ({ label }));
+  const ask = (index, id, labels = options) => answer("", {
+    tool_use_id: id,
+    tool_input: { questions: [{ question, options: labels }] },
+    tool_response: { answers: { [question]: options[index].label } },
+  });
+  const blocked = () => denied("project/status.md", {
+    tool_name: "Edit", tool_input: { file_path: "project/status.md", old_string: row, new_string: "" },
+  });
+  ask(0, "incomplete", options.slice(0, 2));
+  assert.equal(blocked(), true);
+  assert.match(ask(1, "edit").hookSpecificOutput.additionalContext, /Ask what needs to change/);
+  assert.equal(blocked(), true);
+  assert.match(ask(0, "accept").hookSpecificOutput.additionalContext, /accepted only/);
+  assert.equal(blocked(), false);
+  assert.match(ask(2, "later").hookSpecificOutput.additionalContext, /Stop without asking again or committing/);
+  assert.equal(blocked(), true);
+});
+
+test("Claude Commit changes keeps the prior scope before any inspection", () => {
+  const shortcut = "Commit the working tree changes with a sensible message.";
+  for (const role of ["build", "idea"]) {
+    setRole(role);
+    const context = JSON.parse(say(shortcut)).hookSpecificOutput.additionalContext;
+    assert.match(context, /last explicit commit scope/);
+    assert.match(context, /ask which files to include before staging/);
+    assert.match(context, /first commit/);
+    assert.ok(context.includes(path.posix.join("skills", role, role === "build" ? "commit.md" : "write.md")));
+    assert.equal(say("Explain the button: " + shortcut), "");
+  }
+});
+
+test("Claude can inspect a first commit with find and ls without allowing writes", () => {
+  const inspect = "cat CLAUDE.md; git status --short -uall; git config user.email; git remote -v; " +
+    "cat .gitignore project/status.md; find .agents -exec ls -ld {} +; " +
+    "grep -rnIE 'token|secret' .agents project CLAUDE.md tasks.js tasks.test.js | cut -c1-200 | head -40";
+  const blocked = command => denied(null, { tool_name: "Bash", tool_input: { command } });
+  assert.equal(blocked(inspect), false);
+  assert.equal(blocked(inspect.replace("ls -ld", "touch")), true);
+});

@@ -49,3 +49,24 @@ test("Codex dialogs use one bounded wait in hooks and direct skills", () => {
   assert.doesNotMatch(handover, /across Codex sleep intervals/);
   assert.match(rules[0], /skip or cancellation, stop the pending action without repeating/);
 });
+
+test("both commit paths inspect individual edits and Idea resolves the review first", () => {
+  const read = (role, file) => fs.readFileSync(path.join(skillDir(role), file), "utf8");
+  const idea = read("idea", "write.md");
+  for (const text of [idea, read("build", "commit.md")]) assert.match(text, /\.\.\/commit-scope\.md/);
+  const scope = read("build", "../commit-scope.md");
+  assert.match(scope, /each changed block/);
+  assert.match(scope, /Ask only when scope is unclear/);
+  assert.match(scope, /git diff --cached/);
+  assert.match(idea, /Wait for the review.*every finding.*unresolved product choice.*report what remains and stop/);
+  assert.doesNotMatch(idea, /earlier changes, explain this and ask first/);
+});
+
+test("Build offers acceptance immediately after final checks in both tools", () => {
+  const text = roleText("build");
+  assert.match(text, /passing project checks.*immediately open the acceptance dialog in the same turn/);
+  assert.match(text, /request_user_input_async in Codex or AskUserQuestion in Claude Code/);
+  assert.match(text, /Daha sonra deneyeceğim/);
+  assert.match(text, /I'll test later/);
+  assert.match(text, /The choice grants no commit permission/);
+});

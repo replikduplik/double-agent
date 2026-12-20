@@ -34,3 +34,33 @@ jobs:
         run: node --test tests/*.test.js
       - name: Versions match
         run: node -e 'const a=require("./package.json").version,b=require("./.claude-plugin/plugin.json").version;if(a!==b){console.error(`package.json ${a} != plugin.json ${b}`);process.exit(1)}'
+
+  claude-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install pinned check tools outside the checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/check-tools" --ignore-scripts --no-save --no-audit --no-fund oxlint@1.98.0 typescript@7.0.2
+      - name: Lint JavaScript and TypeScript
+        run: '"$RUNNER_TEMP/check-tools/node_modules/.bin/oxlint" --deny-warnings --format default install.js core codex hooks tests types .github/checks/claude-host.d.ts'
+      - name: Check status row and test types
+        run: '"$RUNNER_TEMP/check-tools/node_modules/.bin/tsc" -p .github/checks/tsconfig.json'
+      - name: Check JavaScript syntax
+        run: |
+          for file in install.js core/*.js codex/*.js hooks/*.js tests/*.js; do
+            node --check "$file"
+          done
+      - name: Test the Claude Code status row
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/claude-ui" --no-save --no-audit --no-fund @anthropic-ai/claude-code@2.1.353
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/claude-ui/node_modules/.bin/claude" plugin test .

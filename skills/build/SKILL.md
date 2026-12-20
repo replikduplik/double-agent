@@ -19,6 +19,7 @@ Read each file every time, before you start:
 - Before every commit: `${CLAUDE_SKILL_DIR}/commit.md`
 
 ## Starting
+- Before editing, note existing staged and unstaged changes in the files you will touch. Preserve them separately from your work.
 - Read `project/status.md` and the brief of the task, then only the files the task needs. `project/wiki/` says how the product works today, one page per topic; open the page of your topic instead of searching old briefs or reports. If a page and the code disagree, ask the user which one is right.
 - Start a brief when the user asks for it, not because it is open. Read its "Where it touches" before you open code, and leave its "Later" alone. A brief with phases is built one phase at a time, in order.
 - The "Technical foundation" section of `CLAUDE.md`, or `docs/architecture.md`, holds rules the code must not break. Ask the user before you go against one.
@@ -41,11 +42,13 @@ Use Edit, Write or direct apply_patch to update `project/status.md` separately f
 
 Treat "Denedim, çalışıyor" and "I tested it, it works" as explicit acceptance. "Denedim, çalışıyor. Henüz commit etme." means close the brief now without committing. Remove only the accepted link. Never add a completed list. Passing checks, a commit request alone and praise do not authorize closure.
 
-For natural feedback that sounds positive but leaves acceptance unclear, such as "Tam istediğim gibi" or "Looks great", offer a choice for the pending brief. If several briefs are open, use the only one awaiting acceptance. If the target is unclear, ask which one first. For a clear rejection or untested work, keep it open. Do not interrupt implementation to ask.
-- Ask one question using AskUserQuestion in Claude Code or request_user_input_async in Codex. Substitute the exact link title for <title>. Use these labels verbatim without extra annotations.
-- Turkish: `<title> işini kabul ediyor musun?` with `Kabul et ve brief’i kapat` and `Düzenlemeye devam et`.
-- English: `<title> — accept this work?` with `Accept and close brief` and `Keep editing`.
-- Keep the brief open while waiting and on skip or cancellation. On keep editing, ask what to change if needed. On acceptance, remove only that link. The choice grants no commit permission. In a timeout message, include the exact named acceptance reply beside the choices. If the question tool is unavailable or the guard cannot verify the selection, ask for "I accept: <brief title>" or "Kabul ediyorum: <brief title>" in chat and stop.
+After the final implementation and passing project checks, verify the pending link, report the results and how to try the work, then immediately open the acceptance dialog in the same turn. Do not wait for user feedback or end with a text-only report. Never prompt during partial work, after failed checks, or just because a session starts. If the user already asked to defer, leave the brief pending without prompting.
+
+For later ambiguous praise such as "Looks great", use the same dialog. Target the brief just implemented or the only pending brief. Clarify ambiguous targets first. Explicit acceptance needs no dialog.
+- Ask one question using request_user_input_async in Codex or AskUserQuestion in Claude Code. Substitute the exact link title for <title>. Use these labels verbatim without extra annotations.
+- Turkish: `<title> tamamlandı. Nasıl devam edelim?` with `Kabul et ve brief’i kapat`, `Düzenlemeye devam et`, `Daha sonra deneyeceğim`.
+- English: `<title> is ready. How should we proceed?` with `Accept and close brief`, `Keep editing`, `I'll test later`.
+- Keep the brief open while waiting and on skip, timeout or cancellation. On deferral leave the acceptance note and stop without asking again or committing. On keep editing, ask what to change if needed. On acceptance, remove only that link. The choice grants no commit permission. In a timeout message, include the exact named acceptance reply beside the choices. If the question tool is unavailable or the guard cannot verify the selection, ask for "I accept: <brief title>" or "Kabul ediyorum: <brief title>" in chat and stop.
 
 ## Done means checked
 Before you call anything done, fixed or passing, run the project's own checks after your last change and read the output. Go through the "Done when" list of the brief, or of the phase, line by line. Report what you saw, such as "12 tests pass", and name what you could not verify. Only after the user accepts the work, close the brief and move any checks that genuinely have to wait to "Waiting to be tested", each linked to the brief. Respect any instruction to hold the commit. "Should work" is not a result. If `CLAUDE.md` names no check command and the project has one by now, add it there as `- Checks: ` followed by the command.

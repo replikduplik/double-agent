@@ -14,7 +14,7 @@ For every choice dialog, call request_user_input_async in Codex or AskUserQuesti
 - If `project/status.md` already exists, the project is set up. If the user wants to add Codex, update its copy or install both tools, do only "Run the installer" in step 3. Otherwise say so and stop.
 - If `.codex/double-agent/` exists, the user has already run the installer and chose Codex; skip "Run the installer".
 - If there is already a `project/` folder (in any letter case) used for something else, say that double-agent needs that name and stop.
-- Run `node --version`. Every hook needs Node; if it is missing, say so and stop. For Claude Code also run `claude --version`: it needs 2.1.295 or later. If the version is too old, say so and stop; if you cannot tell the version, mention it and go on.
+- Run `node --version`. Every hook needs Node; if it is missing, say so and stop. For Claude Code also run `claude --version`: it needs 2.1.346 or later. If the version is too old, say so and stop; if you cannot tell the version, mention it and go on.
 - Read what is there: `CLAUDE.md`, the README, the package or build file, whether this is a git repository and which files it ignores.
 - If there are other documents that hold decisions, plans, open work or knowledge, such as a roadmap, a decision log or a handoff note, follow "Bring old documents along" at the end as well.
 

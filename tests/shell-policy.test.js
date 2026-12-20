@@ -66,3 +66,17 @@ test("nested wrappers and directory changes retain the write restriction", () =>
   assert.equal(denied("git checkout --pathspec-from-file=list", "build"), true);
   assert.equal(denied("git -C project -C briefs restore a.md", "build"), true);
 });
+
+test("find allows literal ls listings and still checks every action and redirect", () => {
+  for (const line of [
+    "cat CLAUDE.md; git status --short -uall; find .agents -exec ls -ld {} +; git remote -v",
+    "find project -type f -exec /bin/ls -l -- '{}' \\;",
+    "find . -exec ls {} +",
+  ]) assert.equal(denied(line, "build"), false, line);
+  for (const line of [
+    "find . -exec ls -ld {} + -delete", "find . -exec ls {} + -exec touch {} +",
+    "find . -exec ./ls {} +", 'find . -exec "$TOOL" {} +', "find . -exec ls -ld {}",
+    "find . -exec ls {} + > project/briefs/a.md", "find . -exec ls {} +; touch project/briefs/a.md",
+    "find . -execdir ls {} +", "find . -fprint0 out", "find . -exec ls -ld {} + -fprintf out %p",
+  ]) assert.equal(denied(line, "build"), true, line);
+});

@@ -732,3 +732,15 @@ test("Stop reminds once about an unanswered Codex timeout and sends no question 
   assert.equal(stop().decision, "block");
   assert.equal(stop({ last_assistant_message: "Which folder?" }), "");
 });
+
+const completionOptions = ["Kabul et ve brief’i kapat", "Düzenlemeye devam et", "Daha sonra deneyeceğim"];
+for (const [index, selection] of completionOptions.entries()) {
+  test("Codex completion dialog — " + selection, () => {
+    setBriefs(pendingBrief, secondBrief);
+    const { file, question, event, write } = questionLog(selection, "Counts tamamlandı. Nasıl devam edelim?", completionOptions);
+    write(question, event);
+    const check = row => decide("apply_patch", changeBrief(row), { transcript_path: file });
+    assert.equal(check(pendingBrief) === "deny", index !== 0);
+    assert.equal(check(secondBrief), "deny");
+  });
+}
