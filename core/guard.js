@@ -17,6 +17,7 @@ function shellTargets(command, cwd, root, variables = {}) {
 // Returns why the role may not write one of the targets, or null.
 function findViolation({ role, targets, root, rolesDir, sessionsDir }) {
   const roles = realPath(rolesDir);
+  const saved = realPath(path.join(rolesDir, "..", "saved"));
   const sessions = sessionsDir && realPath(sessionsDir);
   for (const target of targets) {
     const file = realPath(target);
@@ -25,7 +26,7 @@ function findViolation({ role, targets, root, rolesDir, sessionsDir }) {
     if (sessions && (contains(sessions, file) || contains(file, sessions))) {
       return "Codex session records are read-only for both roles.";
     }
-    if (contains(roles, file) || contains(file, roles)) {
+    if (contains(roles, file) || contains(file, roles) || contains(saved, file) || contains(file, saved)) {
       return "Only the user can change the role.";
     }
     const relative = path.relative(root, file);

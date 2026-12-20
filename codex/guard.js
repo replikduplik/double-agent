@@ -9,6 +9,7 @@ const { checkStatus, recordChoice } = require("../core/acceptance.js");
 const { pauseReason, beforeTool, afterTool } = require("../core/change-check.js");
 const { wikiReminder } = require("../core/wiki-reminder.js");
 const { roleText } = require("../core/role-text.js");
+const { saveProgress } = require("../core/save-progress.js");
 const { recentAction } = require("./answer.js");
 const { applyAction } = require("./handover.js");
 const { codexHome, findRoot, readInput, store } = require("./common.js");
@@ -36,6 +37,7 @@ try {
     rememberChoice(roles, root, input.session_id, action?.write, action?.callId);
     const role = applyAction(action, roles, root, input.session_id);
     let additionalContext = recordChoice(input, root, roles, action?.brief);
+    if (action?.save) additionalContext = saveProgress(roles, input.session_id, action.callId);
     if (role && role !== roles.readRole(input.session_id)) {
       additionalContext = `double-agent: switched to the ${role} agent with the user's answer.\n\n${roleText(role)}`;
       roles.writeRole(input.session_id, role);

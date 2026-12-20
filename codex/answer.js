@@ -7,7 +7,9 @@ const { isBriefAnswer, briefChoice } = require("../core/acceptance.js");
 
 // The desktop app can deliver several answers together. Only the selected
 // answer may change the role, never the title, option list or surrounding text.
-function desktopChoice(text, includeNewSession = false) {
+const SAVE_SUFFIX = " (save:)";
+
+function desktopChoice(text, includeVerifiedChoices = false) {
   if (typeof text !== "string") return;
   const match = /^<send_user_message_question_reply>\s*(\[[\s\S]*\])\s*<\/send_user_message_question_reply>$/.exec(text.trim());
   if (!match) return;
@@ -20,12 +22,16 @@ function desktopChoice(text, includeNewSession = false) {
       if (!Array.isArray(id) || id.length !== 3 || id[0] !== "request_user_input_async") return;
       const [, callId, index] = id;
       if (typeof callId !== "string" || !callId || !Number.isSafeInteger(index) || index < 0) return;
+      if (includeVerifiedChoices && item.answer.endsWith(SAVE_SUFFIX)) {
+        if (answers.length !== 1 || index !== 0) return;
+        return { save: true, callId, index, question: item.question, answer: item.answer };
+      }
       const role = roleFromAnswer(item.answer);
-      const newSession = includeNewSession && /^(?:Yeni oturum aç|Open a new session|New idea session)$/i.test(item.answer);
+      const newSession = includeVerifiedChoices && /^(?:Yeni oturum aç|Open a new session|New idea session)$/i.test(item.answer);
       const write = writeChoice(item.answer);
       if (write && answers.length !== 1) return;
       const brief = isBriefAnswer(item.answer);
-      if (brief && (!includeNewSession || answers.length !== 1)) return;
+      if (brief && (!includeVerifiedChoices || answers.length !== 1)) return;
       if (!role && !newSession && !brief && !write) continue;
       if (newSession && answers.length !== 1) return;
       if (selected) return;
@@ -102,6 +108,12 @@ function recentAction(input) {
         const questions = JSON.parse(p.arguments).questions;
         const question = questions[choice.index];
         if (question?.title !== choice.question || !Array.isArray(question.options) || !question.options.includes(choice.answer)) return;
+        if (choice.save) {
+          const [yes, no] = question.options;
+          if (questions.length !== 1 || question.options.length !== 2 || yes !== choice.answer ||
+              !yes.slice(0, -SAVE_SUFFIX.length).trim() || typeof no !== "string" || !no.trim() || no.includes("(save:)")) return;
+          return { save: true, callId: choice.callId };
+        }
         if (choice.write && questions.length === 1) return { write: choice.write, callId: choice.callId };
         if (choice.role) return { role: choice.role };
         if (isBriefAnswer(choice.answer)) {

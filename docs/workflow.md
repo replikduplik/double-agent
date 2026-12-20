@@ -143,7 +143,9 @@ The idea agent cannot change that file, so it settles it whole: with you, each i
 
 **Names:** briefs, plans, reports and questions start with the date; decisions start with a running number. The rest of the name is a short title in English kebab-case. The content can be in your own language.
 
-**`status.md` can hold one more section, "In progress".** The **Save progress** button has it written, so that you can clear the session in the middle of something. It goes away once the brief is written or the work is committed.
+**Pause unfinished work.** Tell Codex in your own language that you want to pause and resume later. The agent interprets your intent and asks whether to save progress or finish without saving. Only the first option carries the literal suffix ` (save:)`. The hook checks the selected option against the original dialog in the current turn. Declining or skipping leaves existing notes alone. If the dialog or its reply cannot be verified, send `save:` as the entire message to save directly. Extra text such as `save: notes` does not trigger the shortcut. In Claude Code, press **Save progress**. Wait for the agent to finish updating `## In progress` in `project/status.md` before opening a new session. The note separates decisions from proposals and gives the next step. Saving leaves briefs open and does not create a commit.
+
+Both tools can read the note. Only the first new session in the same tool and project takes the saved role, and only if the section still has content. Resuming a chat or compacting its context leaves the saved role available. Later new sessions start in build and can still read any remaining notes.
 
 ## Formats
 

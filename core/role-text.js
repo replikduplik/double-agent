@@ -18,4 +18,12 @@ function skillDir(role) {
   return path.join(__dirname, "..", "skills", role);
 }
 
-module.exports = { roleText, skillDir };
+function saveProgressText() {
+  return fs.readFileSync(path.join(__dirname, "..", "skills", "save-progress.md"), "utf8").trim();
+}
+
+function saveChoiceText() {
+  return fs.readFileSync(path.join(__dirname, "..", "skills", "save-choice.md"), "utf8").trim();
+}
+
+module.exports = { roleText, skillDir, saveProgressText, saveChoiceText };

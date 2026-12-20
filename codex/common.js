@@ -1,5 +1,6 @@
 // What the Codex hooks share: the input, the project root and the role store.
 // Codex runs project hooks with the session's folder as cwd and sets no project variable.
+const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -22,7 +23,9 @@ function findRoot(cwd) {
 const codexHome = process.env.CODEX_HOME || path.join(os.homedir(), ".codex");
 
 function store(root) {
-  return roleStore({ dataDir: path.join(codexHome, "double-agent"), projectDir: root, dataDirName: "the Codex data folder" });
+  // Keep long project paths with the same suffix distinct without storing the path.
+  const savedKey = createHash("sha256").update(fs.realpathSync(root)).digest("hex");
+  return roleStore({ savedKey, dataDir: path.join(codexHome, "double-agent"), projectDir: root, dataDirName: "the Codex data folder" });
 }
 
 module.exports = { codexHome, findRoot, readInput, store };

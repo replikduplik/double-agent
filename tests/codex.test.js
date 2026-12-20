@@ -744,3 +744,132 @@ for (const [index, selection] of completionOptions.entries()) {
     assert.equal(check(secondBrief), "deny");
   });
 }
+
+function startProgressSession(session_id, source = "startup", cwd = root) {
+  const result = run("session-start.js", { session_id, source, cwd });
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout;
+}
+
+test("standalone save: asks for a note and hands Idea to one new Codex session", () => {
+  say("idea: compare approaches");
+  const file = path.join(root, "project/status.md");
+  const initial = "# Status\n## Open briefs\n- [ ] [Tags](briefs/tags.md)\n";
+  fs.writeFileSync(file, initial);
+  const text = say("  save:\n");
+  assert.match(text, /save progress in the idea role/);
+  assert.match(text, /## In progress/);
+  assert.match(text, /Do not stage or commit/);
+  assert.equal(fs.readFileSync(file, "utf8"), initial);
+  assert.equal(decide("apply_patch", add("src/app.js")), "deny");
+
+  // Simulate the agent writing the summary after the prompt hook.
+  fs.writeFileSync(file, initial + "\n## In progress\n- Search (idea): try tags.\n");
+  const other = path.join(home, "other");
+  fs.mkdirSync(path.join(other, "project"), { recursive: true });
+  fs.copyFileSync(file, path.join(other, "project/status.md"));
+  assert.match(startProgressSession("other", "startup", other), /You are the build agent/);
+  for (const source of ["resume", "compact"]) {
+    assert.match(startProgressSession("existing", source), /You are the build agent/);
+  }
+  const next = startProgressSession("next");
+  assert.match(next, /starts in the idea role/);
+  assert.match(next, /Search \(idea\): try tags/);
+  assert.match(next, /Open briefs:\n- Tags/);
+  assert.equal(decide("apply_patch", add("src/app.js"), { session_id: "next" }), "deny");
+  assert.match(startProgressSession("later"), /You are the build agent/);
+});
+
+test("an empty progress section discards the saved role and a later Build save replaces Idea", () => {
+  const file = path.join(root, "project/status.md");
+  say("idea: discuss");
+  say("save:");
+  fs.writeFileSync(file, "# Status\n## In progress\n\n## Open questions\nNone.\n");
+  assert.match(startProgressSession("empty"), /You are the build agent/);
+  fs.writeFileSync(file, "# Status\n## In progress\n- Test the filter\n");
+  assert.match(startProgressSession("later"), /You are the build agent/);
+  say("save:");
+  say("build: implement");
+  assert.match(say("save:"), /save progress in the build role/);
+  const next = startProgressSession("next");
+  assert.match(next, /You are the build agent/);
+  assert.match(next, /Test the filter/);
+});
+
+test("save: ignores pasted text, extra notes and projects without setup", () => {
+  say("idea: discuss");
+  for (const prompt of ["save", "save: notes", "save: error TS2304", "save:\nlog", "> save:", "use save:", "Save:"]) {
+    assert.equal(say(prompt), "", prompt);
+  }
+  const other = path.dirname(root);
+  assert.equal(run("prompt.js", { prompt: "save:", cwd: other }).stdout, "");
+  assert.equal(fs.existsSync(path.join(home, "double-agent", "saved")), false);
+});
+
+test("the agent cannot forge saved roles and a failed save does not promise success", () => {
+  const saved = path.join(home, "double-agent", "saved");
+  assert.equal(decide("apply_patch", add(path.join(saved, "forged"))), "deny");
+  say("idea: discuss");
+  assert.equal(decide("exec_command", 'touch "$CODEX_HOME/double-agent/saved/forged"'), "deny");
+  fs.writeFileSync(saved, "occupied");
+  assert.match(say("save:"), /save failed.*stop without changing files/);
+});
+
+test("Codex saves stay separate when two long project paths end alike", () => {
+  const suffix = "a ".repeat(26) + "app";
+  const projects = ["left", "right"].map(name => path.join(home, name, suffix, suffix));
+  for (const cwd of projects) {
+    fs.mkdirSync(path.join(cwd, "project"), { recursive: true });
+    fs.writeFileSync(path.join(cwd, "project/status.md"), "## In progress\n- Decide on tags\n");
+  }
+  for (const prompt of ["idea: discuss", "save:"]) {
+    assert.equal(run("prompt.js", { cwd: projects[0], prompt }).status, 0);
+  }
+  assert.match(startProgressSession("right", "startup", projects[1]), /You are the build agent/);
+  assert.match(startProgressSession("left", "startup", projects[0]), /starts in the idea role/);
+});
+
+test("a localized progress dialog saves only once after a verified choice", () => {
+  assert.match(startProgressSession("fresh"), /recognize the intent in any language/);
+  say("idea: compare filters");
+  assert.equal(say("Burada kalalım, bunları kaydet."), "");
+  const options = ["İlerlemeyi kaydet (save:)", "Kaydetmeden bitir"];
+  const { file, question, event, write } = questionLog(options[0], "İlerlemeyi kaydedelim mi?", options);
+  write(question, event);
+  const check = () => run("guard.js", {
+    tool_name: "exec_command", tool_input: { command: "git status --short" }, transcript_path: file,
+  });
+  const result = check();
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(JSON.parse(result.stdout).hookSpecificOutput.additionalContext, /save progress in the idea role/);
+  fs.writeFileSync(path.join(root, "project/status.md"), "## In progress\n- Author filter\n");
+  assert.match(startProgressSession("next"), /starts in the idea role/);
+  assert.equal(check().stdout, "");
+  assert.match(startProgressSession("later"), /You are the build agent/);
+});
+
+test("a translated Build save needs no language-specific matching", () => {
+  const options = ["Guardar el progreso (save:)", "Terminar sin guardar"];
+  const { file, question, event, write } = questionLog(options[0], "¿Guardamos el progreso?", options);
+  write(question, event);
+  const result = run("guard.js", {
+    tool_name: "exec_command", tool_input: { command: "git status --short" }, transcript_path: file,
+  });
+  assert.match(result.stdout, /save progress in the build role/);
+});
+
+test("declined, mismatched or unverified progress replies cannot save", () => {
+  say("idea: discuss");
+  const yes = "Save progress (save:)";
+  const no = "Finish without saving";
+  assert.equal(say(yes), "");
+  assert.equal(say(reply(choice(yes))), "");
+  for (const [answer, options] of [[no, [yes, no]], [yes, [no, yes]], [yes, [yes, no, "Other"]], [yes, ["Save", no]]]) {
+    const { file, question, event, write } = questionLog(answer, "Save progress?", options);
+    for (const records of [[question], [event], [question, event]]) {
+      write(...records);
+      assert.equal(decide("exec_command", "git status --short", { transcript_path: file }), "allow");
+      assert.equal(fs.existsSync(path.join(home, "double-agent", "saved")), false);
+    }
+  }
+});

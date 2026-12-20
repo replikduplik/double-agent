@@ -4,6 +4,7 @@ const { desktopChoice } = require("./answer.js");
 const { rememberChoice } = require("../core/brief-handover.js");
 const { recordAcceptance } = require("../core/acceptance.js");
 const { resume } = require("../core/change-check.js");
+const { saveProgress } = require("../core/save-progress.js");
 const { roleText } = require("../core/role-text.js");
 const { classifyPrefix, diagnosticContext, roleFromAnswer } = require("../core/role-switch.js");
 const { findRoot, readInput, store } = require("./common.js");
@@ -18,13 +19,17 @@ try {
     if (input.prompt?.trim()) resume(roles, input.session_id);
     const acceptance = recordAcceptance(input, root, roles);
     if (acceptance) console.log(acceptance);
+    const text = typeof input.prompt === "string" ? input.prompt.trim() : "";
+    if (text === "save:") {
+      console.log(saveProgress(roles, input.session_id));
+      return;
+    }
     const prefix = classifyPrefix(input.prompt);
     const current = roles.readForPrompt(input.session_id, prefix?.role);
     if (prefix?.diagnostic) {
       console.log(diagnosticContext(current.role));
       return;
     }
-    const text = typeof input.prompt === "string" ? input.prompt.trim() : "";
     const selection = desktopChoice(text);
     rememberChoice(roles, root, input.session_id, selection?.write, selection?.callId);
     const answered = selection?.role ?? roleFromAnswer(text.replace(/^\d+\\?\.\s*/, ""));

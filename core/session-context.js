@@ -101,7 +101,7 @@ function sessionContext({ root, source, sessionId, store }) {
     }));
   }
 
-  // What the "Save progress" button above the prompt had written down (register.tsx).
+  // Both the Claude button and Codex save: use this section.
   function inProgress(status) {
     return section(status, "In progress");
   }

@@ -18,7 +18,7 @@ class InvalidRoleRecord extends Error {
   }
 }
 
-function roleStore({ dataDir, projectDir, dataDirName = "the data folder" }) {
+function roleStore({ dataDir, projectDir, savedKey = savedName(projectDir), dataDirName = "the data folder" }) {
   // One small file per session and kind, in the plugin's own data folder.
   function sessionFile(kind, sessionId) {
     if (!dataDir) throw new Error(`${dataDirName} is not set`);
@@ -66,13 +66,23 @@ function roleStore({ dataDir, projectDir, dataDirName = "the data folder" }) {
     return readRecord(sessionId).role;
   }
 
-  // The role the user saved unfinished work in (register.tsx writes it), kept per project because
-  // the next session has another id. It counts once, so reading it removes it.
+  // Same format as the Claude button, with a separate data directory per tool.
+  const savedFile = () => path.join(dataDir, "saved", savedKey);
+
+  function saveRole(sessionId) {
+    const role = readRole(sessionId);
+    const file = savedFile();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, role, { mode: 0o600 });
+    return role;
+  }
+
+  // Only the first new session takes the role.
   function takeSavedRole() {
-    const file = path.join(dataDir, "saved", savedName(projectDir));
+    const file = savedFile();
     try {
       const role = fs.readFileSync(file, "utf8").trim();
-      fs.rmSync(file, { force: true });
+      fs.unlinkSync(file);
       return ROLES.includes(role) ? role : undefined;
     } catch (err) {
       if (err.code === "ENOENT") return undefined;
@@ -87,7 +97,7 @@ function roleStore({ dataDir, projectDir, dataDirName = "the data folder" }) {
       const folder = path.dirname(sessionFile(kind, "any"));
       if (!fs.existsSync(folder)) continue;
       for (const name of fs.readdirSync(folder)) {
-        if (kind === "roles" && !/^(?:before|paused|handover|acceptance|brief)-[a-f0-9]{64}$/.test(name)) continue;
+        if (kind === "roles" && !/^(?:before|paused|progress|handover|acceptance|brief)-[a-f0-9]{64}$/.test(name)) continue;
         const file = path.join(folder, name);
         const stat = fs.statSync(file, { throwIfNoEntry: false });
         if (stat && stat.mtimeMs < oldest) fs.rmSync(file, { force: true });
@@ -95,7 +105,7 @@ function roleStore({ dataDir, projectDir, dataDirName = "the data folder" }) {
     }
   }
 
-  return { dropOldFiles, readForPrompt, readRecord, readRole, rolesDir: () => path.dirname(roleFile("any")), sessionFile, takeSavedRole, writeRole };
+  return { dropOldFiles, readForPrompt, readRecord, readRole, rolesDir: () => path.dirname(roleFile("any")), saveRole, sessionFile, takeSavedRole, writeRole };
 }
 
 module.exports = { InvalidRoleRecord, ROLE_RECORD, ROLES, roleStore, savedName };

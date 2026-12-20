@@ -74,7 +74,7 @@ This project uses double-agent: the idea agent decides what to build, the build 
 ## 4. Finish
 Tell the user which files you wrote and that they can go on right here: a message that starts with `idea:`, followed by the first thing they want to build. From now on every new session also announces open briefs and questions.
 
-For Codex, add: a new Codex session starts as the build agent once the user has trusted the hooks; if they skipped that in the installer, starting `codex` in a terminal in this folder shows the trust screen again. In Codex the roles switch with `idea:` and `build:` at the start of a message; there is no row of buttons. Files that the installer named as ignored by `.gitignore` are added with `git add -f` when the user commits.
+For Codex, add: a new Codex session starts as the build agent once the user has trusted the hooks; if they skipped that in the installer, starting `codex` in a terminal in this folder shows the trust screen again. In Codex the roles switch with `idea:` and `build:` at the start of a message; there is no row of buttons. To pause unfinished work, ask to save progress and confirm, or send `save:` by itself. Wait for the note before starting a new session. Files that the installer named as ignored by `.gitignore` are added with `git add -f` when the user commits.
 
 To update the Codex copy later, the user runs the installer again: the guard does not let an agent change its own files.
 
