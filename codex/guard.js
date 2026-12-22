@@ -109,10 +109,15 @@ function reminder(input, root, roles) {
 }
 
 function ownFile(targets, root) {
-  for (const target of targets) {
-    const relative = path.relative(root, realPath(target)).toLowerCase();
-    // A folder that holds them counts too: moving or deleting .codex removes the hooks.
-    const own = OWN_FILES.find((file) => relative === file || relative.startsWith(file + path.sep) || (relative !== "" && file.startsWith(relative + path.sep)));
+  const real = (file) => realPath(file).toLowerCase();
+  const inside = (file, folder) => file.startsWith(folder + path.sep);
+  // .codex may be a link, so compare where the files really are.
+  const folder = real(path.join(root, ".codex"));
+  for (const name of targets) {
+    const target = real(name);
+    const own = OWN_FILES.find((file) => [path.join(root, file).toLowerCase(), real(path.join(root, file))].some((f) =>
+      // A folder that holds them counts too: moving or deleting .codex removes the hooks.
+      f === target || inside(target, f) || (inside(f, target) && (target === folder || inside(target, root.toLowerCase())))));
     if (own) return `"${own}" runs the double-agent guard; only the user changes it. If it needs updating, give them the command to run. Do not try another way to write it.`;
   }
   return null;

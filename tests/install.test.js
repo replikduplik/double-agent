@@ -327,3 +327,71 @@ test("an install stopped between the two renames is recovered by the next one", 
   assert.equal(installedGuard().status, 0);
   assert.deepEqual(fs.readdirSync(dir).sort(), ["double-agent", "hooks.json"]);
 });
+
+const verdict = (r) => r.status === 0 && /"permissionDecision":"deny"/.test(r.stdout) ? "deny" : r.status === 0 ? "allow" : "blocked";
+const version = require("../package.json").version;
+
+test("the guard works in a project whose own JavaScript uses ES modules", () => {
+  withLayout();
+  fs.writeFileSync(path.join(root, "package.json"), '{"type":"module"}');
+  installCodex(root);
+  assert.equal(verdict(installedGuard()), "allow");
+  assert.equal(verdict(installedGuard("printf x > project/briefs/x.md")), "deny");
+});
+
+test("a project path with spaces and shell characters keeps the guard working", { skip: process.platform === "win32" }, () => {
+  root = path.join(root, "my app $HOME `x` çığ");
+  fs.mkdirSync(root);
+  spawnSync("git", ["init", "-q"], { cwd: root });
+  withLayout();
+  installCodex(root);
+  assert.equal(verdict(installedGuard()), "allow");
+  assert.equal(verdict(installedGuard("printf x > project/briefs/x.md")), "deny");
+});
+
+test("a linked .codex folder keeps its link and still protects the guard", { skip: process.platform === "win32" }, () => {
+  withLayout();
+  const shared = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "double-agent-shared-")));
+  fs.symlinkSync(shared, path.join(root, ".codex"));
+  installCodex(root);
+  installCodex(root);
+  assert.ok(fs.lstatSync(path.join(root, ".codex")).isSymbolicLink());
+  assert.equal(verdict(installedGuard()), "allow");
+  for (const target of [".codex/hooks.json", ".codex/double-agent/core/guard.js", path.join(shared, "hooks.json")]) {
+    assert.equal(verdict(installedGuard(`printf x > "${target}"`)), "deny", target);
+  }
+  for (const folder of [".codex", shared]) assert.equal(verdict(installedGuard(`rm -r "${folder}"`)), "deny", folder);
+  assert.equal(verdict(installedGuard(`printf x > "${path.join(path.dirname(root), "elsewhere.txt")}"`)), "allow");
+});
+
+test("a linked copy is replaced without touching the folder it points to", { skip: process.platform === "win32" }, () => {
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "double-agent-outside-"));
+  fs.writeFileSync(path.join(outside, "keep"), "");
+  fs.mkdirSync(path.join(root, ".codex"));
+  fs.symlinkSync(outside, path.join(root, ".codex/double-agent"));
+  installCodex(root);
+  assert.ok(!fs.lstatSync(path.join(root, ".codex/double-agent")).isSymbolicLink());
+  assert.deepEqual(fs.readdirSync(outside), ["keep"]);
+});
+
+test("a hooks.json with an unexpected shape stops the install with a clear message", () => {
+  fs.mkdirSync(path.join(root, ".codex"));
+  for (const text of ["null", "[]", '{"hooks":[]}', '{"hooks":{"PreToolUse":null}}', '{"hooks":{"PreToolUse":{}}}', '{"hooks":{"PreToolUse":[null]}}', '{"hooks":{"Stop":[{"hooks":[null]}]}}']) {
+    fs.writeFileSync(path.join(root, ".codex/hooks.json"), text);
+    assert.throws(() => installCodex(root), /hooks\.json does not have the structure Codex expects/, text);
+    assert.equal(read(".codex/hooks.json"), text);
+    assert.ok(!fs.existsSync(path.join(root, ".codex/double-agent")));
+  }
+});
+
+test("the copy records its version and an update reports the old one", () => {
+  const first = installCodex(root);
+  assert.deepEqual([first.previousVersion, first.codexVersion], [null, version]);
+  const file = path.join(root, ".codex/double-agent/package.json");
+  assert.equal(JSON.parse(fs.readFileSync(file)).version, version);
+  fs.writeFileSync(file, '{"version":"0.0.9"}');
+  assert.equal(installCodex(root).previousVersion, "0.0.9");
+  // Copies from before the version was recorded.
+  fs.rmSync(file);
+  assert.equal(installCodex(root).previousVersion, "unknown");
+});

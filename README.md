@@ -121,7 +121,7 @@ Setup can bring existing decisions, roadmaps and handoff notes into the project 
 
 In Claude Code, run `/plugin marketplace update double-agent` to update. Use `/plugin` to disable the plugin.
 
-In Codex, rerun the installation command to update. Codex asks you to trust the hooks again if `.codex/hooks.json` changes. If an update stops halfway, run the same command again. Codex blocks tool calls while the guard files are missing or damaged.
+In Codex, rerun the installation command to update. It prints the version the project had and the one it has now, which is also in `.codex/double-agent/package.json`. Codex asks you to trust the hooks again if `.codex/hooks.json` changes. If an update stops halfway, run the same command again. Codex blocks tool calls while the guard files are missing or damaged.
 
 </details>
 

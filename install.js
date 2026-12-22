@@ -84,6 +84,23 @@ function readOrNull(file) {
   }
 }
 
+function validHooks(config) {
+  const object = (value) => !!value && typeof value === "object" && !Array.isArray(value);
+  return object(config) && (config.hooks === undefined || (object(config.hooks) &&
+    Object.values(config.hooks).every((entries) => Array.isArray(entries) && entries.every((entry) =>
+      object(entry) && (entry.hooks === undefined || (Array.isArray(entry.hooks) && entry.hooks.every(object)))))));
+}
+
+// The version in the project's copy: null without a copy, "unknown" in copies from before it was recorded.
+function copyVersion(target) {
+  if (!fs.existsSync(target)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(path.join(target, "package.json"), "utf8")).version ?? "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
 // Validate the project configuration before changing either installation.
 function prepareCodex(root, pluginDir) {
   const hooksFile = path.join(root, ".codex", "hooks.json");
@@ -96,6 +113,7 @@ function prepareCodex(root, pluginDir) {
       throw new Error(`.codex/hooks.json is not valid JSON. Fix or remove it, then run this again.`);
     }
   }
+  if (!validHooks(existing)) throw new Error(".codex/hooks.json does not have the structure Codex expects. Fix or remove it, then run this again.");
   const template = JSON.parse(fs.readFileSync(path.join(pluginDir, "codex", "hooks.template.json"), "utf8").replaceAll("{{plugin}}", TARGET));
 
   const newHooks = JSON.stringify(mergeHooks(existing, template), null, 2) + "\n";
@@ -106,10 +124,15 @@ function prepareCodex(root, pluginDir) {
 function installCodex(root, pluginDir = PLUGIN_DIR) {
   const { hooksFile, oldHooks, newHooks } = prepareCodex(root, pluginDir);
   const target = path.join(root, TARGET);
+  const previousVersion = copyVersion(target);
+  let codexVersion;
   replaceCopy(target, (next) => {
     for (const dir of COPY) {
       fs.cpSync(path.join(pluginDir, dir), path.join(next, dir), { recursive: true, filter: (src) => path.basename(src) !== ".DS_Store" });
     }
+    codexVersion = JSON.parse(fs.readFileSync(path.join(pluginDir, "package.json"), "utf8")).version;
+    // Without its own type, the copy would load as ES modules in a project with "type": "module".
+    fs.writeFileSync(path.join(next, "package.json"), JSON.stringify({ name: "double-agent", version: codexVersion, private: true, type: "commonjs" }, null, 2) + "\n");
   });
   fs.writeFileSync(hooksFile, newHooks);
 
@@ -119,7 +142,7 @@ function installCodex(root, pluginDir = PLUGIN_DIR) {
   if (newAgents !== agents) fs.writeFileSync(agentsFile, newAgents);
 
   const written = [path.join(".codex", "hooks.json"), "AGENTS.md", ...listFiles(target).map((f) => path.relative(root, f))];
-  return { written, ignored: ignoredFiles(root, written), hooksChanged: oldHooks !== fs.readFileSync(hooksFile, "utf8") };
+  return { written, previousVersion, codexVersion, ignored: ignoredFiles(root, written), hooksChanged: oldHooks !== fs.readFileSync(hooksFile, "utf8") };
 }
 
 // Fill a folder beside the copy and swap them, so a stopped install leaves a complete copy:
@@ -251,8 +274,11 @@ async function main() {
       if (choice === "3") {
         console.log(`Claude Code: double-agent ${result.version} enabled in .claude/settings.json. Start a new session or run /reload-plugins.`);
       }
-      const { written, ignored, hooksChanged } = result;
+      const { written, ignored, hooksChanged, previousVersion, codexVersion } = result;
       console.log(`Codex: copied the rules to ${TARGET}/, wrote .codex/hooks.json and AGENTS.md (${written.length} files).`);
+      const from = previousVersion === null || previousVersion === codexVersion ? ""
+        : previousVersion === "unknown" ? " Replaced an older copy without a recorded version." : ` It was ${previousVersion}.`;
+      console.log(`Codex: the project now has double-agent ${codexVersion}.${from}`);
       if (ignored.length > 0) {
         console.log("\n.gitignore leaves out these files, which everyone who clones the project needs:");
         for (const f of ignored) console.log(`  ${f}`);
