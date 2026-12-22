@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
+const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -403,13 +404,14 @@ test("old sessions retain their role while temporary files expire", () => {
   setRole("idea", "old");
   setRole("idea", "recent");
   const past = new Date(Date.now() - 91 * 24 * 60 * 60 * 1000);
-  for (const name of ["old", "before-" + "a".repeat(64), "paused-" + "b".repeat(64), "handover-" + "c".repeat(64)]) {
+  const switched = session => "switched-" + createHash("sha256").update(session).digest("hex");
+  for (const name of ["old", switched("old"), "before-" + "a".repeat(64), "paused-" + "b".repeat(64), "handover-" + "c".repeat(64)]) {
     const file = path.join(data, "roles", name);
     if (name !== "old") fs.writeFileSync(file, "temporary");
     fs.utimesSync(file, past, past);
   }
   start();
-  assert.deepEqual(fs.readdirSync(path.join(data, "roles")).sort(), ["old", "recent"]);
+  assert.deepEqual(fs.readdirSync(path.join(data, "roles")).sort(), ["old", "recent", switched("recent")]);
   assert.equal(denied("app.js", { session_id: "old" }), true);
   assert.equal(denied("app.js", { session_id: "fresh" }), false);
 });
@@ -1190,4 +1192,65 @@ test("Claude review choices require the reviewed title and never accept a brief"
   assert.equal(denied("src/app.js"), false);
   assert.match(pick(1, "clarify"), /You are now the idea agent/);
   assert.equal(denied("src/app.js"), true);
+});
+
+test("a role changed by a tool is put back and pauses the session", () => {
+  const record = path.join(data, "roles", "s1");
+  for (const [before, change, readable] of [
+    ["idea", () => fs.writeFileSync(record, "build"), "build"],
+    ["idea", () => fs.writeFileSync(record, "build new"), "build"],
+    ["idea", () => fs.rmSync(record), "build"],
+    ["idea", () => fs.writeFileSync(record, "admin"), "an invalid value"],
+    ["build", () => fs.writeFileSync(record, "idea"), "idea"],
+  ]) {
+    setRole(before);
+    const call = { tool_name: "Bash", tool_use_id: "forge", tool_input: { command: "node update.js" } };
+    assert.equal(run("guard-area.js", { ...call, hook_event_name: "PreToolUse" }).stdout, "");
+    change();
+    const post = run("guard-area.js", { ...call, hook_event_name: "PostToolUse" });
+    assert.equal(post.status, 0, post.stderr);
+    const result = JSON.parse(post.stdout);
+    assert.equal(result.continue, false);
+    assert.match(result.systemMessage, new RegExp(`role changed from ${before} to ${readable} while a tool ran.*It is ${before} again.*No files were undone`));
+    assert.equal(fs.readFileSync(record, "utf8"), before);
+    assert.equal(denied("src/a.js"), true, "paused");
+    say("go on");
+    assert.equal(denied("src/a.js"), before === "idea");
+  }
+});
+
+test("a role the user switches while a tool runs stays", () => {
+  const call = { tool_name: "Bash", tool_use_id: "long", tool_input: { command: "npm test" } };
+  setRole("build");
+  setRole("idea");
+  for (const [change, role] of [[() => say("build: fix it"), "build"], [() => setRole("idea"), "idea"]]) {
+    assert.equal(run("guard-area.js", { ...call, hook_event_name: "PreToolUse" }).stdout, "");
+    change();
+    assert.equal(run("guard-area.js", { ...call, hook_event_name: "PostToolUse" }).stdout, "");
+    assert.equal(fs.readFileSync(path.join(data, "roles", "s1"), "utf8"), role);
+  }
+});
+
+test("Markdown that cannot be read does not cost a session its role", { skip: process.platform === "win32" }, () => {
+  status("# Status\n\n## Open briefs\n- [ ] [Tags](briefs/tags.md)\n");
+  fs.mkdirSync(path.join(root, "project/briefs"), { recursive: true });
+  fs.writeFileSync(path.join(root, "project/briefs/tags.md"), "# Tags\n");
+  fs.mkdirSync(path.join(root, "project/wiki/folder.md"), { recursive: true });
+  fs.symlinkSync("nowhere.md", path.join(root, "project/wiki/dangling.md"));
+  fs.writeFileSync(path.join(root, "project/wiki/locked.md"), "# Locked\n", { mode: 0 });
+  const { additionalContext } = openSession("s1").hookSpecificOutput;
+  assert.match(additionalContext, /build agent/);
+  assert.match(additionalContext, /Tags: project\/briefs\/tags\.md/);
+  assert.match(additionalContext, /cannot be read: project\/wiki\/dangling\.md/);
+  if (process.getuid() !== 0) assert.match(additionalContext, /cannot be read: project\/wiki\/locked\.md/);
+  assert.doesNotMatch(additionalContext, /folder\.md/);
+});
+
+test("a session keeps its role when the status file cannot be read", () => {
+  fs.rmSync(path.join(root, "project/status.md"));
+  fs.mkdirSync(path.join(root, "project/status.md"));
+  setRole("idea");
+  const out = openSession("s1", "resume");
+  assert.match(out.hookSpecificOutput.additionalContext, /idea agent[\s\S]*could not read the state of this project/);
+  assert.match(out.systemMessage, /could not read the state of this project/);
 });

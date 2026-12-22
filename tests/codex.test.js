@@ -972,3 +972,36 @@ test("typed follow-ups apply only to the latest review of a still pending brief"
   assert.match(say("Clarify decisions"), /Cannot verify/);
   assert.equal(decide("apply_patch", add("src/app.js")), "allow");
 });
+
+test("Codex puts back a role changed by a tool, but keeps the user's own switch", () => {
+  say("idea: next");
+  const record = path.join(home, "double-agent", "roles", "01a27b3e-d9b6");
+  const call = { tool_name: "exec_command", tool_use_id: "forge", tool_input: { command: "node update.js" } };
+  const invoke = hook_event_name => run("guard.js", { ...call, hook_event_name });
+  assert.equal(invoke("PreToolUse").stdout, "");
+  fs.writeFileSync(record, "build");
+  assert.match(JSON.parse(invoke("PostToolUse").stdout).reason, /role changed from idea to build.*It is idea again/);
+  assert.equal(fs.readFileSync(record, "utf8"), "idea");
+  say("go on");
+  assert.equal(invoke("PreToolUse").stdout, "");
+  say("build: fix it");
+  assert.equal(invoke("PostToolUse").stdout, "");
+  assert.equal(fs.readFileSync(record, "utf8"), "build");
+});
+
+test("Codex keeps its role when the status file cannot be read", () => {
+  say("idea: next");
+  fs.rmSync(path.join(root, "project/status.md"));
+  fs.mkdirSync(path.join(root, "project/status.md"));
+  const start = run("session-start.js", { source: "resume" });
+  assert.equal(start.status, 0, start.stderr);
+  assert.match(start.stdout, /idea agent[\s\S]*could not read the state of this project/);
+});
+
+test("a patch can name the status file with other letter case where the disk ignores case", t => {
+  setBriefs(pendingBrief);
+  if (!fs.existsSync(path.join(root, "PROJECT"))) return t.skip("case-sensitive disk");
+  const line = "+- Notes";
+  assert.equal(decide("apply_patch", patch("*** Update File: Project/Status.md", "@@", " " + pendingBrief, line)), "allow");
+  assert.equal(decide("apply_patch", patch("*** Update File: Project/Status.md", "@@", "-" + pendingBrief)), "deny");
+});

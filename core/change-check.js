@@ -7,6 +7,7 @@ const path = require("node:path");
 const { accepted, checkStatus, statusText, protectedBriefs, lostBrief, consumeAcceptance } = require("./acceptance.js");
 const { verifiedChange } = require("./brief-change.js");
 const { protectedPath } = require("./guard.js");
+const { InvalidRoleRecord } = require("./role-store.js");
 
 function listFiles(root, role) {
   if (role === "idea") {
@@ -66,16 +67,17 @@ function beforeTool(input, root, store, targets) {
   const allowed = accepted(input, root, store);
   const briefs = protectedBriefs(statusText(root), allowed);
   fs.mkdirSync(store.rolesDir(), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ role, entries, briefs, allowed, change }), { mode: 0o600 });
+  fs.writeFileSync(file, JSON.stringify({ role, switched: store.lastSwitch(input.session_id), entries, briefs, allowed, change }), { mode: 0o600 });
 }
 
 function afterTool(input, root, store) {
   if (!input.tool_use_id) return;
   const file = stateFile(store, input.session_id, "before", input.tool_use_id);
   if (!fs.existsSync(file)) return;
-  let reason;
+  let reason, roleReason;
   try {
-    const { role, entries, briefs = [], allowed, change } = JSON.parse(fs.readFileSync(file, "utf8"));
+    const { role, switched, entries, briefs = [], allowed, change } = JSON.parse(fs.readFileSync(file, "utf8"));
+    roleReason = restoreRole(input, store, role, switched);
     reason = compare(root, role, entries);
     const status = statusText(root);
     if (change) {
@@ -89,15 +91,29 @@ function afterTool(input, root, store) {
   } catch {
     reason = "Could not verify protected files after the tool ran.";
   }
-  if (reason) {
+  if (reason || roleReason) {
     // The first line is also shown above Claude's prompt. Keep agent instructions
     // separate so the user sees the paths even when the turn ends immediately.
-    reason = "Session paused. " + reason + " Nothing was undone. Review the changes before replying.\n" +
+    reason = "Session paused. " + [roleReason, reason].filter(Boolean).join(" ") + (roleReason ? " No files were undone." : " Nothing was undone.") + " Review the changes before replying.\n" +
       "Make no more tool calls, including reads. Report this in your final reply and wait for the user. Do not undo changes or offer a role switch.";
     fs.writeFileSync(stateFile(store, input.session_id, "paused"), reason, { mode: 0o600 });
   }
   fs.rmSync(file, { force: true });
   return reason;
+}
+
+// The role record is the plugin's own and only the user changes it, so put it back.
+function restoreRole(input, store, role, switched) {
+  let now;
+  try {
+    now = store.readRole(input.session_id);
+  } catch (error) {
+    if (!(error instanceof InvalidRoleRecord)) throw error;
+    now = "an invalid value";
+  }
+  if (now === role || switched === undefined || store.lastSwitch(input.session_id) !== switched) return;
+  store.writeRole(input.session_id, role);
+  return `The session role changed from ${role} to ${now} while a tool ran. Only the user can change it. It is ${role} again.`;
 }
 
 function compare(root, role, entries) {

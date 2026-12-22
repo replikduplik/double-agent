@@ -2,7 +2,7 @@
 // passes its own data folder, so the agent cannot reach the role through the project.
 const fs = require("node:fs");
 const path = require("node:path");
-const { createHash } = require("node:crypto");
+const { createHash, randomUUID } = require("node:crypto");
 
 const ROLES = ["idea", "build"];
 // What a role file may hold. hooks/register.tsx cannot import this file, so it repeats the
@@ -38,6 +38,21 @@ function roleStore({ dataDir, projectDir, savedKey = savedName(projectDir), data
     // Leaving Idea ends an unfinished clarification, even via a slash command.
     if (role === "build") fs.rmSync(clarificationFile(sessionId), { force: true });
     fs.writeFileSync(file, role);
+    fs.writeFileSync(switchFile(sessionId), `${role} ${randomUUID()}`, { mode: 0o600 });
+  }
+
+  // Every switch by the user passes through writeRole and leaves a new mark here, except the
+  // button, which is not shown while Claude works. A role that changes during a tool without a
+  // new mark was changed by that tool.
+  const switchFile = sessionId => sessionFile("roles", "switched-" + createHash("sha256").update(sessionId).digest("hex"));
+
+  function lastSwitch(sessionId) {
+    try {
+      return fs.readFileSync(switchFile(sessionId), "utf8");
+    } catch (err) {
+      if (err.code === "ENOENT") return "";
+      throw err;
+    }
   }
 
   // A session that never chose a role is a build session. isNew: the button above the prompt
@@ -102,7 +117,7 @@ function roleStore({ dataDir, projectDir, savedKey = savedName(projectDir), data
       const folder = path.dirname(sessionFile(kind, "any"));
       if (!fs.existsSync(folder)) continue;
       for (const name of fs.readdirSync(folder)) {
-        if (kind === "roles" && !/^(?:before|paused|progress|handover|acceptance|brief|clarification)-[a-f0-9]{64}$/.test(name)) continue;
+        if (kind === "roles" && !/^(?:before|paused|progress|handover|acceptance|brief|clarification|switched)-[a-f0-9]{64}$/.test(name)) continue;
         const file = path.join(folder, name);
         const stat = fs.statSync(file, { throwIfNoEntry: false });
         if (stat && stat.mtimeMs < oldest) fs.rmSync(file, { force: true });
@@ -110,7 +125,7 @@ function roleStore({ dataDir, projectDir, savedKey = savedName(projectDir), data
     }
   }
 
-  return { clarificationFile, dropOldFiles, readForPrompt, readRecord, readRole, rolesDir: () => path.dirname(roleFile("any")), saveRole, sessionFile, takeSavedRole, writeRole };
+  return { clarificationFile, dropOldFiles, lastSwitch, readForPrompt, readRecord, readRole, rolesDir: () => path.dirname(roleFile("any")), saveRole, sessionFile, takeSavedRole, writeRole };
 }
 
 module.exports = { InvalidRoleRecord, ROLE_RECORD, ROLES, roleStore, savedName };

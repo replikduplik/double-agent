@@ -13,8 +13,18 @@ const LINKED_FOLDERS = ["project", "docs/plans", "docs/reports", "docs/questions
 // this file, so it repeats the pattern; a test checks that both say the same.
 const OPEN_ITEM = /^\s*- \[ \] \[([^\]]+)\]\(([^)\s]+\.md)\)(.*)$/gm;
 
+// A project file that cannot be read must not cost the session its role.
+function sessionContext(options) {
+  try {
+    return projectContext(options);
+  } catch (error) {
+    const problem = `double-agent could not read the state of this project (${error.code ?? error.message}). Tell the user before the first task. Read project/status.md yourself if you can.`;
+    return { context: [roleText(options.store.readRole(options.sessionId)), problem], notices: [problem] };
+  }
+}
+
 // Returns null in a project without the layout. store: a role store (role-store.js).
-function sessionContext({ root, source, sessionId, store }) {
+function projectContext({ root, source, sessionId, store }) {
   const { dropOldFiles, readRole, takeSavedRole, writeRole } = store;
   const statusFile = path.join(root, "project", "status.md");
   if (!fs.existsSync(statusFile)) return null;
@@ -39,6 +49,7 @@ function sessionContext({ root, source, sessionId, store }) {
 
   const context = [roleText(goesOn ? savedRole : current)];
   const notices = [];
+  const unreadable = new Set();
   if (goesOn) {
     context.push("This session starts in the idea role, not in build, because the user saved unfinished work in it.");
     notices.push("continuing as the idea agent");
@@ -83,7 +94,8 @@ function sessionContext({ root, source, sessionId, store }) {
       );
     }
 
-    const problems = [...staleStatus(), ...longStatus(status), ...brokenLinks()];
+    const problems = [...staleStatus(), ...longStatus(status), ...brokenLinks(),
+      ...[...unreadable].slice(0, 5).map((file) => `cannot be read: ${file}`)];
     if (problems.length > 0) {
       context.push(`Tell the user about these before the first task:\n${problems.map((p) => `- ${p}`).join("\n")}`);
       notices.push(...problems);
@@ -129,14 +141,14 @@ function sessionContext({ root, source, sessionId, store }) {
     return markdownFiles(path.join(root, "project", "wiki"))
       .sort()
       .map((file) => {
-        const title = /^# (.+)$/m.exec(fs.readFileSync(file, "utf8"))?.[1] ?? path.basename(file, ".md");
+        const title = /^# (.+)$/m.exec(readText(file))?.[1] ?? path.basename(file, ".md");
         return `- ${title}: ${projectPath(file)}`;
       });
   }
 
   // Returns "" outside a git repository or before the first commit.
   function git(...args) {
-    const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+    const result = spawnSync("git", args, { cwd: root, encoding: "utf8", timeout: 5000 });
     return result.status === 0 ? result.stdout.trim() : "";
   }
 
@@ -162,7 +174,7 @@ function sessionContext({ root, source, sessionId, store }) {
   function brokenLinks() {
     const broken = [];
     for (const file of LINKED_FOLDERS.flatMap((folder) => markdownFiles(path.join(root, folder)))) {
-      for (const [, link] of fs.readFileSync(file, "utf8").matchAll(/\]\(([^)\s#]+\.md)(?:#[^)]*)?\)/g)) {
+      for (const [, link] of readText(file).matchAll(/\]\(([^)\s#]+\.md)(?:#[^)]*)?\)/g)) {
         if (/^[a-z]+:/i.test(link)) continue;
         let decoded;
         try {
@@ -180,12 +192,23 @@ function sessionContext({ root, source, sessionId, store }) {
     return broken.length > 5 ? [...broken.slice(0, 5), `${broken.length - 5} more broken links`] : broken;
   }
 
+  function readText(file) {
+    try {
+      return fs.readFileSync(file, "utf8");
+    } catch {
+      unreadable.add(projectPath(file));
+      return "";
+    }
+  }
+
   function markdownFiles(folder) {
     if (!fs.existsSync(folder)) return [];
     return fs
       .readdirSync(folder, { recursive: true })
       .filter((name) => name.endsWith(".md"))
-      .map((name) => path.join(folder, name));
+      .map((name) => path.join(folder, name))
+      // A folder can be called notes.md too. A dangling link stays, so it is reported.
+      .filter((file) => !fs.statSync(file, { throwIfNoEntry: false })?.isDirectory());
   }
 }
 

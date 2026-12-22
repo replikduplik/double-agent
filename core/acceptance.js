@@ -6,6 +6,7 @@ const { createHash } = require("node:crypto");
 const { OPEN_ITEM } = require("./session-context.js");
 const { skillDir, roleText } = require("./role-text.js");
 const { realPath } = require("./guard.js");
+const { nativePath } = require("./shell.js");
 const { rememberClarification } = require("./brief-handover.js");
 const { isFindingQuestion } = require("./review-question.js");
 const { isChangeAnswer, changeChoice, planChange, moveCommand, checkChange, planRelink } = require("./brief-change.js");
@@ -363,7 +364,7 @@ function previewPatch(command, cwd, status, text) {
       if (line.startsWith("@@") || line === "*** End of File") continue;
       if (active && line.startsWith("*** Move to:")) return;
       const m = /^\*\*\* (.*?): (.+)$/.exec(line);
-      active = !!m && realPath(path.resolve(cwd, m[2].trim())) === status;
+      active = !!m && realPath(path.resolve(cwd, nativePath(m[2].trim()))).toLowerCase() === status.toLowerCase();
       if (active) found = true;
       if (active && m[1] !== "Update File") return;
     } else if (active) {
