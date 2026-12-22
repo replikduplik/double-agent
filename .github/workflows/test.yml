@@ -33,7 +33,7 @@ jobs:
       - name: Node tests
         run: |
           # A glob silently skips a missing or renamed suite.
-          for suite in tests/review-flow.test.js tests/review-cases.test.js; do
+          for suite in tests/review-flow.test.js tests/review-cases.test.js tests/status.test.js; do
             if [ ! -s "$suite" ]; then
               echo "::error::Missing or empty test suite $suite"
               exit 1

@@ -8,7 +8,7 @@ const { isDeepStrictEqual } = require("node:util");
 const { accepted } = require("../../core/acceptance.js");
 
 const scripts = {
-  claude: { start: "hooks/session-start.js", prompt: "hooks/role-from-prompt.js", answer: "hooks/role-from-answer.js", guard: "hooks/guard-area.js" },
+  claude: { start: "hooks/session-start.js", prompt: "hooks/role-from-prompt.js", answer: "hooks/role-from-answer.js", guard: "hooks/guard-area.js", command: "hooks/set-role.js" },
   codex: { start: "codex/session-start.js", prompt: "codex/prompt.js", guard: "codex/guard.js", stop: "codex/stop.js" },
 };
 
@@ -42,6 +42,7 @@ function replay(project, { host, name, session, turn = "turn-1" }) {
     const text = result.stdout.trim();
     let output, response;
     if (codex && (script === "prompt" || script === "start")) output = { additionalContext: text };
+    else if (script === "command") output = {};
     else if (text) {
       try {
         response = JSON.parse(text);
@@ -87,6 +88,8 @@ function replay(project, { host, name, session, turn = "turn-1" }) {
   const prompt = (text, expected) => run("prompt", "UserPromptSubmit", { prompt: text }, expected);
   const guard = (tool, expected) => run("guard", "PreToolUse", tool, expected);
   const after = (tool, expected) => run("guard", "PostToolUse", tool, expected);
+  // Claude only. The script prints plain text, which Claude Code adds to the context.
+  const command = (role, expected) => run("command", "UserPromptExpansion", { command_name: "double-agent:" + role }, expected);
   const stop = (fields, expected) => run("stop", "Stop", fields, expected);
 
   // Only call after an intentional fixture change between hook events.
@@ -98,6 +101,11 @@ function replay(project, { host, name, session, turn = "turn-1" }) {
   function append(...events) {
     const lines = events.map(event => typeof event === "string" ? event : JSON.stringify(event));
     fs.appendFileSync(input.transcript_path, lines.join("\n") + "\n");
+  }
+
+  // In Codex a typed message opens a new turn, out of reach of earlier dialog replies.
+  function newTurn() {
+    if (codex) append(...["task_complete", "task_started"].map(type => ({ type: "event_msg", payload: { type } })));
   }
 
   function question({ id, title, options }) {
@@ -147,7 +155,7 @@ function replay(project, { host, name, session, turn = "turn-1" }) {
     return observed;
   }
 
-  return { start, prompt, answer, question, guard, after, checkpoint, observeReply, records, append, stop };
+  return { start, prompt, command, newTurn, answer, question, guard, after, checkpoint, observeReply, records, append, stop };
 }
 
 module.exports = { replay };

@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
 const { realPath } = require("./guard.js");
+const { openBriefs } = require("./status.js");
 
 const dialogs = [
   [/^Withdraw (.+) and keep the file\?$/, "Withdraw brief", "Keep unchanged"],
@@ -85,7 +86,7 @@ function checkChange(root, change, input, targets, text, next) {
 
 // Correct one of several rows that link to the same file. Only its link may
 // change, to an existing brief no row links to, so no brief leaves the list.
-function planRelink(root, text, next, openBriefs) {
+function planRelink(root, text, next) {
   const lines = text.split("\n"), after = next.split("\n");
   const changed = lines.flatMap((line, i) => line === after[i] ? [] : [i]);
   if (lines.length !== after.length || changed.length !== 1) return;
@@ -94,7 +95,7 @@ function planRelink(root, text, next, openBriefs) {
   const to = openBriefs(next).find(b => b.line === changed[0] + 1);
   if (!from || !to || briefs.filter(b => b.file === from.file && b.section === from.section).length < 2) return;
   if (briefs.some(b => b.file.toLowerCase() === to.file.toLowerCase())) return;
-  const link = b => "](" + b.file.slice("project/".length) + ")";
+  const link = b => "](" + b.link + ")";
   if (lines[changed[0]].replace(link(from), () => link(to)) !== after[changed[0]]) return;
   const content = contents(root, to.file);
   if (!content) return;

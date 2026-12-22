@@ -18,7 +18,7 @@ The check covers recognized Git commands and compares link destinations with the
 
 If a write target is unclear, give the agent the exact file path. The role rules still apply. If a script changes a protected brief during a build, the agent reports the path and waits for your next message. Review the change before deciding what to keep. The agent never rolls it back automatically. The one exception is the session role, which only you can change: if a tool changes it, the plugin puts it back and pauses.
 
-In Claude Code, a **Session paused** warning lists affected paths above the role bar while a protected change awaits review. Your next message clears the warning and resumes the session in its current role unless you explicitly switch.
+In Claude Code, a **Session paused** warning lists affected paths above the role bar while a protected change awaits review. Your next message or role command clears the warning and resumes the session in its current role unless you explicitly switch.
 
 This check compares local file metadata around supported calls when both events have a matching ID. It can flag edits made by another process. It can miss background changes and ignored source files.
 

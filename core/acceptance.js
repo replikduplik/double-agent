@@ -3,7 +3,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
-const { OPEN_ITEM } = require("./session-context.js");
+const { OPEN_SECTIONS, normalize, openBriefs } = require("./status.js");
 const { skillDir, roleText } = require("./role-text.js");
 const { realPath } = require("./guard.js");
 const { nativePath } = require("./shell.js");
@@ -15,7 +15,6 @@ const statusFile = root => path.join(root, "project", "status.md");
 const key = text => createHash("sha256").update(text).digest("hex");
 const grantFile = (store, root, session) =>
   store.sessionFile("roles", "acceptance-" + key(JSON.stringify([realPath(root), session])));
-const normalize = text => text.normalize("NFC").toLowerCase().replaceAll("i\u0307", "i").trim();
 const acceptance = /^(?:denedim[, ]+çalışıyor|kabul ediyorum|i accept|i tested it[, ]+it works|tried it[, ]+works)$/;
 const commitSuffix = /[,.! ]+(?:ama |but )?(?:henüz )?(?:commit etme|commit et|commit edelim|don't commit|do not commit|commit it|commit)$/;
 
@@ -60,23 +59,6 @@ function briefChoice(question, options, answer, callId) {
   }
 }
 
-function openBriefs(text) {
-  const briefs = [];
-  let section = "";
-  for (const [index, line] of text.split(/\r?\n/).entries()) {
-    if (/^##\s/.test(line)) section = normalize(line);
-    const match = line.matchAll(OPEN_ITEM).next().value;
-    if (!match) continue;
-    const [, title, link, note] = match;
-    const file = path.posix.join("project", link);
-    if (!file.startsWith("project/briefs/")) continue;
-    const pending = /^(?:[:—–-]\s*)?(?:awaiting user acceptance|kullanıcı (?:kabulü|onayı) bekleniyor)[.!]?$/u.test(normalize(note));
-    const unstarted = !note.trim() && reviewSections.has(section);
-    briefs.push({ file, title, pending, section, unstarted, line: index + 1 });
-  }
-  return briefs;
-}
-
 // The agent may correct the wrong link, never remove a row (planRelink).
 function duplicateNotice(briefs, involved = () => true) {
   const files = [...new Set(briefs.map(b => b.file))].filter(file =>
@@ -90,7 +72,6 @@ function duplicateNotice(briefs, involved = () => true) {
 }
 
 const reviewKey = brief => key(JSON.stringify([brief.title, brief.file]));
-const reviewSections = new Set(["## open briefs", "## açık işler"]);
 
 function reviewable(root, brief) {
   const file = path.join(root, brief.file);
@@ -110,7 +91,7 @@ function reviewRequest(root, matches, state, choice) {
   if (!brief || !brief.pending) {
     return "Keep all briefs open. Ask which pending brief to review before delegating.";
   }
-  if (!reviewSections.has(brief.section)) {
+  if (!OPEN_SECTIONS.has(brief.section)) {
     return 'Keep all briefs open. Explain that review requires a pending link under "## Open briefs" or "## Açık işler". Stop without reviewing or editing.';
   }
   if (!reviewable(root, brief)) {
@@ -126,7 +107,7 @@ function reviewedBrief(root, briefs, review, title) {
   if (!review) return;
   const matches = briefs.filter(b => title === undefined ? reviewKey(b) === review : b.title === title);
   const brief = matches.length === 1 && matches[0];
-  if (brief?.pending && reviewSections.has(brief.section) && reviewKey(brief) === review && reviewable(root, brief)) return brief;
+  if (brief?.pending && OPEN_SECTIONS.has(brief.section) && reviewKey(brief) === review && reviewable(root, brief)) return brief;
 }
 
 function namesOtherBrief(text, briefs, reviewed) {
@@ -421,7 +402,7 @@ function checkStatus(input, root, store, targets) {
     return result;
   }
   if (lostBrief(before, next)) {
-    const relink = planRelink(root, text, next, openBriefs);
+    const relink = planRelink(root, text, next);
     if (relink) return relink;
     const left = openBriefs(next);
     const current = openBriefs(text);

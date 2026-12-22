@@ -28,15 +28,17 @@ function roleStore({ dataDir, projectDir, savedKey = savedName(projectDir), data
   }
 
   const roleFile = (sessionId) => sessionFile("roles", sessionId);
-  const clarificationFile = sessionId => sessionFile("roles", "clarification-" +
-    createHash("sha256").update(JSON.stringify([fs.realpathSync(projectDir), sessionId])).digest("hex"));
+  const inProject = sessionId => createHash("sha256").update(JSON.stringify([fs.realpathSync(projectDir), sessionId])).digest("hex");
+  const clarificationFile = sessionId => sessionFile("roles", "clarification-" + inProject(sessionId));
+  const briefChoiceFile = sessionId => sessionFile("roles", "brief-" + inProject(sessionId));
 
   function writeRole(sessionId, role) {
     if (!ROLES.includes(role)) throw new Error(`unknown role: ${role}`);
     const file = roleFile(sessionId);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    // Leaving Idea ends an unfinished clarification, even via a slash command.
-    if (role === "build") fs.rmSync(clarificationFile(sessionId), { force: true });
+    // Leaving Idea ends an unfinished clarification and the check of a brief commit, even via a
+    // slash command. Later commits would otherwise block every offer to switch back to Build.
+    if (role === "build") for (const record of [clarificationFile, briefChoiceFile]) fs.rmSync(record(sessionId), { force: true });
     fs.writeFileSync(file, role);
     fs.writeFileSync(switchFile(sessionId), `${role} ${randomUUID()}`, { mode: 0o600 });
   }
@@ -125,7 +127,7 @@ function roleStore({ dataDir, projectDir, savedKey = savedName(projectDir), data
     }
   }
 
-  return { clarificationFile, dropOldFiles, lastSwitch, readForPrompt, readRecord, readRole, rolesDir: () => path.dirname(roleFile("any")), saveRole, sessionFile, takeSavedRole, writeRole };
+  return { briefChoiceFile, clarificationFile, dropOldFiles, lastSwitch, readForPrompt, readRecord, readRole, rolesDir: () => path.dirname(roleFile("any")), saveRole, sessionFile, takeSavedRole, writeRole };
 }
 
 module.exports = { InvalidRoleRecord, ROLE_RECORD, ROLES, roleStore, savedName };

@@ -17,10 +17,6 @@ const test = reviewSuite("Regression controls", 147, { combines: 4, rejects: 6, 
 // Search wrongly links to tags.md. The agent may correct that link alone.
 const repair = /same file: line \d+ "Tags" and line \d+ "Search" link to project\/briefs\/tags\.md\..*correct only that row's link/;
 const repairOnly = { permission: "deny", reason: repair };
-// A typed message opens a new turn, out of reach of the earlier review choice.
-function newTurn(flow, host) {
-  if (host === "codex") flow.append(...["task_complete", "task_started"].map(type => ({ type: "event_msg", payload: { type } })));
-}
 function repairLink(project, flow, host) {
   const edit = changeLink(host, duplicateRow, searchRow, "relink");
   flow.guard(edit);
@@ -482,7 +478,7 @@ for (const host of ["claude", "codex"]) {
 
   test(host + " the acceptance dialog works after the agent corrects a duplicate link", t => {
     const { project, flow } = duplicateLink(t, host);
-    newTurn(flow, host);
+    flow.newTurn();
     flow.prompt("Kabul ediyorum: Search", { context: repair });
     repairLink(project, flow, host);
     flow.guard(removeLink(host, searchRow), blocked);
@@ -493,10 +489,10 @@ for (const host of ["claude", "codex"]) {
 
   test(host + " acceptance works after the agent corrects a duplicate link", t => {
     const { project, flow } = duplicateLink(t, host);
-    newTurn(flow, host);
+    flow.newTurn();
     flow.prompt("I accept: Search", { context: repair });
     repairLink(project, flow, host);
-    newTurn(flow, host);
+    flow.newTurn();
     flow.prompt("I accept: Search", { context: /accepted only "project\/briefs\/search.md"/, grant: search });
     flow.guard(removeLink(host, tagsRow), { ...blocked, grant: search });
     flow.guard(removeLink(host, searchRow), { grant: search });

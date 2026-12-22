@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import { examples } from './helpers/status-examples'
 
 const STATUS = `# Status
 
@@ -162,4 +163,18 @@ test('localized headings and malformed rows match session startup', async ($, on
   const open = await ui.find({ type: 'Text', text: /open/ })
   expect(open?.text.trim()).toBe('· open brief: Search · open question: Limit')
   await ui.unmount()
+})
+
+// tests/status.test.js gives the same rows to the readers in core/.
+test('the row lists the same open briefs as session start', async ($, on) => {
+  const files: Record<string, string> = {}
+  engine(on, files)
+  for (const example of examples) {
+    files['/app/project/status.md'] = `# Status\n\n## Open briefs\n${example.row}\n`
+    await $.session.start(START)
+    const ui = await $.ui.mount(BAND)
+    const open = await ui.find({ type: 'Text', text: /open brief/ })
+    expect(open?.text.trim()).toBe(example.title ? `· open brief: ${example.title}` : undefined)
+    await ui.unmount()
+  }
 })

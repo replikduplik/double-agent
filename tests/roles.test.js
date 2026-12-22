@@ -893,14 +893,14 @@ test("Claude explains diagnostics in the current role but accepts ordinary role 
 
 test("the row above the prompt repeats the rules of core word for word", () => {
   const { ROLE_RECORD, savedName } = require("../core/role-store.js");
-  const { OPEN_ITEM } = require("../core/session-context.js");
+  const { OPEN_ITEM } = require("../core/status.js");
   const source = fs.readFileSync(path.join(hooks, "register.tsx"), "utf8");
   const body = String(savedName).split("=>")[1].trim();
   for (const ending of ["\n", "\r\n"]) {
     const mod = source.replace(/\r?\n/g, ending);
     const lines = mod.split(/\r?\n/);
     assert.ok(mod.includes(`/${ROLE_RECORD.source}/${ROLE_RECORD.flags}.test(role)`), "ROLE_RECORD from core/role-store.js");
-    assert.ok(lines.includes(`const OPEN_ITEM = /${OPEN_ITEM.source}/${OPEN_ITEM.flags}`), "OPEN_ITEM from core/session-context.js");
+    assert.ok(lines.includes(`const OPEN_ITEM = /${OPEN_ITEM.source}/${OPEN_ITEM.flags}`), "OPEN_ITEM from core/status.js");
     assert.ok(lines.includes(`const savedName = (projectDir: string) => ${body}`), "savedName from core/role-store.js");
   }
 });

@@ -1,8 +1,7 @@
 // Read-only handover check for the "write and commit" choice. Inspect the
 // committed status, since unrelated work may still be present on disk.
 const { execFileSync } = require("node:child_process");
-const path = require("node:path");
-const { OPEN_ITEM } = require("./session-context.js");
+const { openBriefs } = require("./status.js");
 
 function verifyBrief(root, before, brief) {
   if (!/^project\/briefs\/[\w-]+\.md$/.test(brief)) throw new Error("Expected a project/briefs/ filename.");
@@ -25,7 +24,7 @@ function verifyBrief(root, before, brief) {
     git("cat-file", "-e", before + ":./" + brief);
   }
   const status = git("show", head + ":./project/status.md");
-  if (![...status.matchAll(OPEN_ITEM)].some(([, , link]) => path.posix.join("project", link) === brief)) {
+  if (!openBriefs(status).some(({ file }) => file === brief)) {
     throw new Error("The committed status lacks the open brief link.");
   }
   git("cat-file", "-e", head + ":./" + brief);

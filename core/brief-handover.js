@@ -4,12 +4,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
 const { spawnSync } = require("node:child_process");
-const { OPEN_ITEM } = require("./session-context.js");
+const { openBriefs } = require("./status.js");
 const { roleFromAnswer } = require("./role-switch.js");
 const { verifyBrief } = require("./verify-brief.js");
 
 const hash = data => createHash("sha256").update(JSON.stringify(data)).digest("hex");
-const marker = (store, root, session) => store.sessionFile("roles", "brief-" + hash([fs.realpathSync(root), session]));
 
 function writeChoice(answer) {
   if (typeof answer !== "string") return;
@@ -18,10 +17,7 @@ function writeChoice(answer) {
   if (/^(Sadece brief[’']i yaz|Write the brief only)$/u.test(label)) return "write";
 }
 
-function openFiles(text) {
-  return [...text.matchAll(OPEN_ITEM)].map(([, , link]) => path.posix.join("project", link))
-    .filter(file => file.startsWith("project/briefs/"));
-}
+const openFiles = text => openBriefs(text).map(brief => brief.file);
 
 // Preserve the last write choice until the user makes another one.
 function rememberClarification(store, session, brief) {
@@ -32,7 +28,7 @@ function rememberClarification(store, session, brief) {
 
 function rememberChoice(store, root, session, choice, call) {
   if (!choice || store.readRole(session) !== "idea") return;
-  const file = marker(store, root, session);
+  const file = store.briefChoiceFile(session);
   const id = hash(call);
   const previous = fs.existsSync(file) && JSON.parse(fs.readFileSync(file, "utf8"));
   if (previous?.id === id) return;
@@ -60,7 +56,7 @@ function checkHandover(store, root, input) {
   const switching = input.tool_input?.questions?.some(q =>
     q.options?.some(o => roleFromAnswer(typeof o === "string" ? o : o.label) === "build"));
   if (!switching || store.readRole(input.session_id) !== "idea") return;
-  const file = marker(store, root, input.session_id);
+  const file = store.briefChoiceFile(input.session_id);
   if (!fs.existsSync(file)) return;
   const { id, before, open, target } = JSON.parse(fs.readFileSync(file, "utf8"));
   if (!before) return;
@@ -82,4 +78,4 @@ function checkHandover(store, root, input) {
   }
 }
 
-module.exports = { writeChoice, rememberChoice, rememberClarification, checkHandover };
+module.exports = { writeChoice, rememberChoice, rememberClarification, checkHandover, openFiles };

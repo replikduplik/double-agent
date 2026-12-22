@@ -4,14 +4,12 @@ const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { roleText } = require("./role-text.js");
+const { openItems } = require("./status.js");
 const { InvalidRoleRecord } = require("./role-store.js");
 
 const MAX_STATUS_LINES = 30;
 const MAX_FILES = 10;
 const LINKED_FOLDERS = ["project", "docs/plans", "docs/reports", "docs/questions"];
-// Lines such as "- [ ] [Title](briefs/file.md): phase 2 next". hooks/register.tsx cannot import
-// this file, so it repeats the pattern; a test checks that both say the same.
-const OPEN_ITEM = /^\s*- \[ \] \[([^\]]+)\]\(([^)\s]+\.md)\)(.*)$/gm;
 
 // A project file that cannot be read must not cost the session its role.
 function sessionContext(options) {
@@ -58,7 +56,7 @@ function projectContext({ root, source, sessionId, store }) {
   for (const [kind, folder] of [["brief", "project/briefs/"], ["question", "docs/questions/"]]) {
     const items = openItems(status).filter(({ file }) => file.startsWith(folder));
     if (items.length === 0) continue;
-    const named = ({ title, note }) => (note ? `${title} (${note})` : title);
+    const named = ({ title, note }) => (note ? `${title} (${note.slice(0, 120).trim()})` : title);
     context.push(`Open ${kind}s:\n${items.map((item) => `- ${named(item)}: ${item.file}`).join("\n")}`);
     notices.push(`${items.length} open ${kind}(s): ${items.map(named).join(", ")}`);
   }
@@ -103,15 +101,6 @@ function projectContext({ root, source, sessionId, store }) {
   }
 
   return { context, notices };
-
-  // Links in status.md are relative to project/. The note after the link says where a brief stands.
-  function openItems(status) {
-    return [...status.matchAll(OPEN_ITEM)].map(([, title, link, rest]) => ({
-      title,
-      file: path.posix.join("project", link),
-      note: rest.replace(/^[\s:;,.–—-]+/, "").trim().slice(0, 120),
-    }));
-  }
 
   // Both the Claude button and Codex save: use this section.
   function inProgress(status) {
@@ -212,4 +201,4 @@ function projectContext({ root, source, sessionId, store }) {
   }
 }
 
-module.exports = { OPEN_ITEM, sessionContext };
+module.exports = { sessionContext };

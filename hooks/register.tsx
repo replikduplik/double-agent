@@ -159,7 +159,7 @@ async function roleFile($: EngineInterface): Promise<string> {
 
 // The same lines session-start.js announces: links are read from project/, so
 // ./briefs/a.md and ../docs/questions/q.md count as well.
-// Same pattern as OPEN_ITEM in core/session-context.js, which this module cannot import.
+// Same pattern as OPEN_ITEM in core/status.js, which this module cannot import.
 const OPEN_ITEM = /^\s*- \[ \] \[([^\]]+)\]\(([^)\s]+\.md)\)(.*)$/gm
 
 function openItems(status: string, folder: string): string[] {
@@ -168,7 +168,7 @@ function openItems(status: string, folder: string): string[] {
     .map(([, title]) => title ?? '')
 }
 
-// Resolves a link as path.posix.join('project', link) does in core/session-context.js: a link
+// Resolves a link as path.posix.join('project', link) does in core/status.js: a link
 // that climbs above the repository keeps its '..' and so belongs to no folder.
 function fromProject(link: string): string {
   const parts: string[] = []
