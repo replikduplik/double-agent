@@ -55,7 +55,7 @@ test("upgrading adds the post check once alongside existing project hooks", () =
   assert.deepEqual(hooks().PreToolUse, previous.PreToolUse);
   assert.deepEqual(hooks().PostToolUse[0], own);
   assert.equal(hooks().PostToolUse.length, 2);
-  assert.equal(hooks().PostToolUse[1].hooks[0].command, previous.PreToolUse[0].hooks[0].command);
+  assert.equal(hooks().PostToolUse[1].hooks[0].command + " || exit 2", previous.PreToolUse[0].hooks[0].command);
   assert.equal(installCodex(root).hooksChanged, false);
   for (const file of ["change-check.js", "patch-targets.js", "glob-targets.js"]) {
     assert.ok(read(".codex/double-agent/core/" + file));
@@ -219,4 +219,111 @@ test("existing Codex projects gain the fallback once without losing project rule
     assert.match(updated, /separate approval.*unstarted brief/);
     assert.equal(withAgentsLine(old + " Custom rule."), AGENTS_LINE + "\n\n" + old + " Custom rule.");
   }
+});
+
+// Run the installed PreToolUse command the way Codex does, through a shell.
+function installedGuard(command = "printf x > notes.txt", env = {}) {
+  return spawnSync("sh", ["-c", hooks().PreToolUse.at(-1).hooks[0].command], {
+    cwd: root, encoding: "utf8", timeout: 25000, env: { ...process.env, CODEX_HOME: path.join(root, "codex-home"), ...env },
+    input: JSON.stringify({ hook_event_name: "PreToolUse", session_id: "s1", turn_id: "t1", cwd: root, tool_name: "Bash", tool_use_id: "u1", tool_input: { command } }),
+  });
+}
+
+function withLayout() {
+  fs.mkdirSync(path.join(root, "project"), { recursive: true });
+  fs.writeFileSync(path.join(root, "project/status.md"), "");
+}
+
+test("a guard that cannot load blocks the tool in Codex", () => {
+  withLayout();
+  const copy = path.join(root, ".codex/double-agent");
+  const breaks = {
+    "missing core module": () => fs.rmSync(path.join(copy, "core/shell.js")),
+    "broken core module": () => fs.writeFileSync(path.join(copy, "core/guard.js"), "const = 1;"),
+    "broken guard": () => fs.writeFileSync(path.join(copy, "codex/guard.js"), "const = 1;"),
+    "missing copy": () => fs.rmSync(copy, { recursive: true }),
+  };
+  for (const [name, damage] of Object.entries(breaks)) {
+    installCodex(root);
+    assert.equal(installedGuard().status, 0, "working guard before " + name);
+    damage();
+    assert.equal(installedGuard().status, 2, name);
+  }
+});
+
+test("the guard itself blocks when a module is missing, for hooks from an older install", () => {
+  withLayout();
+  installCodex(root);
+  fs.rmSync(path.join(root, ".codex/double-agent/core/shell.js"));
+  const r = spawnSync(process.execPath, [path.join(root, ".codex/double-agent/codex/guard.js")], { cwd: root, input: "{}", encoding: "utf8" });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /double-agent: the guard failed, so the call was blocked/);
+});
+
+test("a hanging git blocks the call before the hook times out", { skip: process.platform === "win32" }, () => {
+  withLayout();
+  installCodex(root);
+  const bin = path.join(root, "bin");
+  fs.mkdirSync(bin);
+  // Only the first lookup, which finds the guard, may answer.
+  fs.writeFileSync(path.join(bin, "git"), `#!/bin/sh\n[ "$1" = rev-parse ] && [ "$2" = --show-toplevel ] && { echo "${root}"; exit 0; }\nexec sleep 28\n`, { mode: 0o755 });
+  const started = Date.now();
+  const r = installedGuard("git clean -f", { PATH: bin + path.delimiter + process.env.PATH });
+  assert.ok(Date.now() - started < 20000, "finishes within the 30-second hook limit");
+  assert.ok(r.status === 2 || /"permissionDecision":"deny"/.test(r.stdout), "blocks the call");
+});
+
+test("upgrading replaces an outdated guard command and keeps the user's hooks", () => {
+  installCodex(root);
+  const config = JSON.parse(read(".codex/hooks.json"));
+  const old = config.hooks.PreToolUse[0].hooks[0].command.replace(" || exit 2", "");
+  const mine = { type: "command", command: "echo mine" };
+  config.hooks.PreToolUse = [{ hooks: [mine] }, { matcher: "Bash", hooks: [mine, { type: "command", command: old, timeout: 30 }] }];
+  config.hooks.Notification = [{ hooks: [{ type: "command", command: old }] }];
+  fs.writeFileSync(path.join(root, ".codex/hooks.json"), JSON.stringify(config));
+  assert.equal(installCodex(root).hooksChanged, true);
+  const { PreToolUse, Notification } = hooks();
+  assert.deepEqual(PreToolUse.slice(0, 2), [{ hooks: [mine] }, { matcher: "Bash", hooks: [mine] }]);
+  assert.equal(PreToolUse.length, 3);
+  assert.match(PreToolUse[2].hooks[0].command, /guard\.js" \|\| exit 2$/);
+  assert.equal(Notification, undefined);
+  assert.equal(installCodex(root).hooksChanged, false);
+});
+
+test("a changed timeout on a current hook survives an upgrade", () => {
+  installCodex(root);
+  const config = JSON.parse(read(".codex/hooks.json"));
+  config.hooks.PreToolUse[0].hooks[0].timeout = 60;
+  fs.writeFileSync(path.join(root, ".codex/hooks.json"), JSON.stringify(config, null, 2) + "\n");
+  assert.equal(installCodex(root).hooksChanged, false);
+  assert.equal(hooks().PreToolUse[0].hooks[0].timeout, 60);
+});
+
+test("a copy that fails halfway keeps the working installation", () => {
+  withLayout();
+  installCodex(root);
+  const marker = path.join(root, ".codex/double-agent/core/installed-before.js");
+  fs.writeFileSync(marker, "");
+  // The plugin folder lacks skills, so copying stops after core and codex.
+  const partial = path.join(root, "partial");
+  for (const dir of ["core", "codex"]) fs.cpSync(path.join(__dirname, "..", dir), path.join(partial, dir), { recursive: true });
+  assert.throws(() => installCodex(root, partial));
+  assert.ok(fs.existsSync(marker));
+  assert.equal(installedGuard().status, 0);
+  installCodex(root);
+  assert.ok(!fs.existsSync(marker));
+  assert.deepEqual(fs.readdirSync(path.join(root, ".codex")).sort(), ["double-agent", "hooks.json"]);
+});
+
+test("an install stopped between the two renames is recovered by the next one", () => {
+  withLayout();
+  installCodex(root);
+  const dir = path.join(root, ".codex");
+  fs.renameSync(path.join(dir, "double-agent"), path.join(dir, "double-agent.old"));
+  fs.mkdirSync(path.join(dir, "double-agent.new"));
+  assert.equal(installedGuard().status, 2, "blocked until the next install");
+  assert.throws(() => installCodex(root, path.join(root, "nowhere")));
+  installCodex(root);
+  assert.equal(installedGuard().status, 0);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["double-agent", "hooks.json"]);
 });

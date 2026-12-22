@@ -38,7 +38,7 @@ function forgetsWiki(command, root, cwd) {
 }
 
 function git(root, ...args) {
-  const result = spawnSync("git", ["-c", "core.quotePath=false", ...args], { cwd: root, encoding: "utf8" });
+  const result = spawnSync("git", ["-c", "core.quotePath=false", ...args], { cwd: root, encoding: "utf8", timeout: 2000 });
   return result.status === 0 ? result.stdout.split("\n").filter(Boolean) : [];
 }
 

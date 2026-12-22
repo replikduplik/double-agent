@@ -284,7 +284,7 @@ function patchPreview(cwd, args) {
 function run(cwd, ...args) {
   if (cwd === null) throw new ParseError("the folder of this git command is not known");
   const result = spawnSync("git", ["--no-optional-locks", "-c", "core.quotePath=false", ...args], {
-    cwd, encoding: "utf8", env: { ...process.env, LC_ALL: "C" },
+    cwd, encoding: "utf8", env: { ...process.env, LC_ALL: "C" }, timeout: 5000,
   });
   if (result.error || result.status !== 0) throw new ParseError(`git ${args[0]} inspection failed`);
   if (args[0] === "clean" || args[0] === "rev-parse") return result.stdout.split(/\r?\n/).filter(Boolean);

@@ -1,6 +1,9 @@
 // PreToolUse for Codex: blocks writing outside the area that belongs to the session's role, and
 // gives the wiki reminder before a commit. Codex lets a tool run when its hook fails, so every
 // guard error here blocks instead (exit code 2); the reminder is only a nudge and never blocks.
+// This also catches a missing or broken module below. If this file itself cannot start, the
+// command in hooks.template.json blocks.
+process.on("uncaughtException", block);
 const path = require("node:path");
 const { findViolation, realPath, shellTargets } = require("../core/guard.js");
 const { rememberChoice, checkHandover } = require("../core/brief-handover.js");
@@ -62,7 +65,12 @@ try {
     }
   }
 } catch (err) {
-  process.stderr.write(`double-agent: the guard failed, so the call was blocked (${err.message}).`);
+  block(err);
+}
+
+function block(err) {
+  const reason = String(err.message).split("\n", 1)[0];
+  process.stderr.write(`double-agent: the guard failed, so the call was blocked (${reason}). If its files are missing or damaged, the user must run the installer again.`);
   process.exit(2);
 }
 

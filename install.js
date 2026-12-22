@@ -33,9 +33,23 @@ function gitRoot(cwd) {
   return r.status === 0 ? fs.realpathSync(r.stdout.trim()) : null;
 }
 
+// Every hook command that starts the project's copy belongs to double-agent.
+const ownHook = (hook) => typeof hook.command === "string" && hook.command.includes(`/${TARGET}/codex/`);
+
 // Adds the template's entries to the hooks Codex already has; an entry already there is kept once.
+// Drops double-agent's own outdated commands, so an old guard never runs beside the new one.
 function mergeHooks(existing, template) {
   const merged = { ...existing, hooks: { ...existing.hooks } };
+  for (const [event, list] of Object.entries(merged.hooks)) {
+    const current = new Set((template.hooks[event] ?? []).flatMap((e) => e.hooks.map((h) => h.command)));
+    const kept = list.flatMap((entry) => {
+      const hooks = entry.hooks?.filter((h) => !ownHook(h) || current.has(h.command));
+      if (!hooks || hooks.length === entry.hooks.length) return [entry];
+      return hooks.length ? [{ ...entry, hooks }] : [];
+    });
+    if (kept.length || !list.length) merged.hooks[event] = kept;
+    else delete merged.hooks[event];
+  }
   for (const [event, entries] of Object.entries(template.hooks)) {
     const list = [...(merged.hooks[event] ?? [])];
     for (const entry of entries) {
@@ -92,10 +106,11 @@ function prepareCodex(root, pluginDir) {
 function installCodex(root, pluginDir = PLUGIN_DIR) {
   const { hooksFile, oldHooks, newHooks } = prepareCodex(root, pluginDir);
   const target = path.join(root, TARGET);
-  fs.rmSync(target, { recursive: true, force: true });
-  for (const dir of COPY) {
-    fs.cpSync(path.join(pluginDir, dir), path.join(target, dir), { recursive: true, filter: (src) => path.basename(src) !== ".DS_Store" });
-  }
+  replaceCopy(target, (next) => {
+    for (const dir of COPY) {
+      fs.cpSync(path.join(pluginDir, dir), path.join(next, dir), { recursive: true, filter: (src) => path.basename(src) !== ".DS_Store" });
+    }
+  });
   fs.writeFileSync(hooksFile, newHooks);
 
   const agentsFile = path.join(root, "AGENTS.md");
@@ -105,6 +120,29 @@ function installCodex(root, pluginDir = PLUGIN_DIR) {
 
   const written = [path.join(".codex", "hooks.json"), "AGENTS.md", ...listFiles(target).map((f) => path.relative(root, f))];
   return { written, ignored: ignoredFiles(root, written), hooksChanged: oldHooks !== fs.readFileSync(hooksFile, "utf8") };
+}
+
+// Fill a folder beside the copy and swap them, so a stopped install leaves a complete copy:
+// the old one, or after a stop between the renames, one the next run puts back.
+function replaceCopy(target, fill) {
+  const next = target + ".new";
+  const old = target + ".old";
+  const remove = (dir) => fs.rmSync(dir, { recursive: true, force: true });
+  const exists = (file) => !!fs.lstatSync(file, { throwIfNoEntry: false });
+  if (exists(old) && !exists(target)) fs.renameSync(old, target);
+  remove(old);
+  remove(next);
+  try {
+    fs.mkdirSync(next, { recursive: true });
+    fill(next);
+    if (exists(target)) fs.renameSync(target, old);
+    fs.renameSync(next, target);
+  } catch (err) {
+    if (exists(old) && !exists(target)) fs.renameSync(old, target);
+    remove(next);
+    throw err;
+  }
+  remove(old);
 }
 
 function listFiles(dir) {
