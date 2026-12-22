@@ -27,7 +27,7 @@ Agent  Restore from Trash. No automatic cleanup.
 You    Write and commit the brief.
 ```
 
-If you request a commit, the idea agent checks that it contains the brief and its open link before offering Build. If Git blocks the commit, the agent stays in Idea and reports the problem.
+If you request a commit, Idea checks that the commit changes the brief and that Git shows its link as open before offering Build. After you clarify a decision, the existing link can stay unchanged. If Git blocks the commit, the agent stays in Idea and reports the problem.
 
 Open a fresh session in the same project. The build agent picks up the brief.
 
@@ -39,11 +39,13 @@ Agent  Deleted tasks now appear in Trash. Restore puts them back
 You    Tried it. Works. Commit.
 ```
 
-Until you accept the work, the brief stays open. A new session can see that it is waiting for your review, even if all tests passed. After the final checks pass, the agent asks whether to accept and close the brief, keep editing, test later or ask Idea to review. Testing later leaves it open for review. Choosing to close it does not approve a commit. You can also reply `I accept` or `Denedim, çalışıyor` directly. If multiple briefs are open, only a single brief marked as awaiting acceptance can be inferred. To name one, use `I accept: Search filter` with its exact title or filename. Ask separately for a commit, in the same message or later.
+Until you accept the work, the brief stays open. A new session can see that it is waiting for your review, even if all tests passed. After the final checks pass, the agent asks whether to accept and close the brief, keep editing, test later or ask Idea to review. Testing later leaves it open for review. Choosing to close it does not approve a commit. You can also reply `I accept` or `Denedim, çalışıyor` directly. A reply without a name closes a brief only when exactly one awaits acceptance. If several are waiting, name one by its exact title or filename, such as `I accept: Search filter`. Even a named reply leaves unfinished work open. Ask separately for a commit, in the same message or later.
 
 Ask either role “What’s next?” to see the first ready brief and any ideas saved for later. New briefs go last unless you choose a position. Ask Idea to explore a saved idea.
 
-**Ask Idea to review** uses an extra agent to compare the delivered behavior with the brief. Build reports the findings and stops. The brief stays open until you accept it.
+Before work starts, you can ask Idea to withdraw a named brief or rename its file. Each action needs its own confirmation. Withdrawal takes the brief off the open list and keeps the file.
+
+**Ask Idea to review** uses an extra agent to compare the delivered behavior with the brief. Build reports a clean review and stops. If there are findings, you can ask Build to fix confirmed gaps, switch to Idea to clarify decisions, or wait. You can first ask a direct question such as “Can you explain finding #2?” Starting another task ends the review. The brief stays open until you accept it.
 
 ## How it works
 
@@ -61,6 +63,8 @@ Start a message with `idea:` or `build:` to switch roles. The choice stays with 
 To pause unfinished work in Codex, say “Let’s stop here and pick this up tomorrow” in your language and confirm **Save progress (save:)**. Send `save:` alone to save directly. In Claude Code, press **Save progress**. Wait for the agent to update `project/status.md`. The first new session in the same tool and project picks up the saved role if there is work left. Saving does not commit your files.
 
 If you ask build to record a decision or idea to edit code, the agent offers a choice. **Switch to idea** or **Switch to build** continues your request here. A new session keeps this chat in its original role and takes the request to a fresh chat in the same project. If the agent cannot open one, it gives you the first message to paste. In Codex, choose **Not now** to stay here without switching. The built-in Skip button can leave the agent waiting. After one unanswered two-minute wait, the agent leaves the question and numbered options in chat. Type the option text later in that chat.
+
+If a brief selection reaches Codex in a later turn and cannot be verified, the agent explains why and asks you to choose again. The old answer authorizes nothing. A reported Skip ends the question silently.
 
 In Codex, if a choice disappears or the switch is unconfirmed, use the prefix. The Codex hook can check the last 64 KiB of the current local session to match a reply to its question. For a new local idea chat, each hook checks only its own session. An empty local file links the verified choice to that project and chat for two minutes. The hooks do not copy or send conversation text.
 

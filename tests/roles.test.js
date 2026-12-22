@@ -810,6 +810,7 @@ test("Claude reports a protected change even after a failed command and leaves t
   const deniedReason = JSON.parse(retry.stdout).hookSpecificOutput.permissionDecisionReason;
   assert.equal(deniedReason.split("\n")[0], result.stopReason);
   assert.match(deniedReason, /no more tool calls, including reads/);
+  say("<task-notification>Review complete</task-notification>");
   assert.equal(shellDenied("cat project/status.md"), true);
   say("I will review it.");
   assert.equal(shellDenied("cat project/status.md"), false);
@@ -1112,4 +1113,81 @@ test("Claude can request an Idea review after a warning without relaxing accepta
   }
   status("## Open briefs\n" + row.replace(": awaiting user acceptance", ""));
   assert.doesNotMatch(ask("not-pending")?.hookSpecificOutput.additionalContext ?? "", /Idea review requested/);
+});
+
+test("Claude keeps the review across a background hand-back and switches only after the user's choice", () => {
+  const row = "- [ ] [Search notes](briefs/search.md): awaiting user acceptance";
+  status("## Open briefs\n- [ ] [Tags](briefs/tags.md): awaiting user acceptance\n" + row);
+  fs.mkdirSync(path.join(root, "project/briefs"));
+  fs.writeFileSync(path.join(root, "project/briefs/search.md"), "# Search notes");
+  const question = "Search notes — Idea incelemesi bitti. Nasıl devam edelim?";
+  const labels = ["Eksikleri düzelt", "Kararları netleştir", "Şimdilik bekle"];
+  const clarify = id => answer("", {
+    tool_use_id: id,
+    tool_input: { questions: [{ question, options: labels.map(label => ({ label })) }] },
+    tool_response: { answers: { [question]: labels[1] } },
+  }).hookSpecificOutput.additionalContext;
+  const blocked = () => denied("project/status.md", {
+    tool_name: "Edit", tool_input: { file_path: "project/status.md", old_string: row, new_string: "" },
+  });
+  const request = "Idea incelesin: Search notes";
+  assert.match(say(request), /Idea review requested/);
+  say("Let's discuss something else");
+  assert.match(clarify("stale"), /Cannot verify/);
+  say("I accept: Search notes");
+  assert.equal(blocked(), false);
+  say("<task-notification>Review complete</task-notification>");
+  assert.equal(blocked(), true);
+  assert.match(say(request), /Idea review requested/);
+  assert.equal(run("role-from-prompt.js", { isMeta: true, prompt: "Kararları netleştir" }).stdout, "");
+  say("<system-reminder>\n<tools-used-before-summary>Bash</tools-used-before-summary>\n</system-reminder>");
+  say('Another Claude session sent a message:\n<agent-message from="agent1">\n[Subagent hand-back] Kararları netleştir\n</agent-message>');
+  assert.equal(denied("src/app.js"), false);
+  assert.equal(blocked(), true);
+  assert.match(clarify("follow-up"), /Switched to Idea for "project\/briefs\/search.md"/);
+  assert.equal(denied("src/app.js"), true);
+  assert.equal(denied("src/app.js", { session_id: "other" }), false);
+});
+
+test("Claude review choices require the reviewed title and never accept a brief", () => {
+  const row = "- [ ] [Counts](briefs/counts.md): awaiting user acceptance";
+  status("## Open briefs\n" + row);
+  fs.mkdirSync(path.join(root, "project/briefs"));
+  fs.writeFileSync(path.join(root, "project/briefs/counts.md"), "# Counts");
+  const labels = ["Fix the gaps", "Clarify decisions", "Wait for now"];
+  const pick = (index, id, title = "Counts", options = labels) => {
+    const question = title + " — Idea review complete. What next?";
+    return answer("", {
+      tool_use_id: id,
+      tool_input: { questions: [{ question, options: options.map(label => ({ label })) }] },
+      tool_response: { answers: { [question]: labels[index] } },
+    })?.hookSpecificOutput.additionalContext;
+  };
+  const blocked = () => denied("project/status.md", {
+    tool_name: "Edit", tool_input: { file_path: "project/status.md", old_string: row, new_string: "" },
+  });
+  assert.match(pick(1, "unrelated"), /Cannot verify/);
+  say("Ask Idea to review");
+  assert.match(pick(1, "wrong", "Count"), /Cannot verify/);
+  say("Ask Idea to review");
+  assert.match(pick(2, "wait"), /Stop without editing/);
+  assert.equal(blocked(), true);
+  assert.match(pick(1, "late"), /Cannot verify/);
+  say("Ask Idea to review");
+  assert.match(pick(0, "fix"), /only confirmed gaps.*usual acceptance dialog/);
+  assert.equal(pick(0, "fix"), undefined);
+  assert.equal(blocked(), true);
+  assert.equal(denied("src/app.js"), false);
+  const question = "Counts is ready. How should we proceed?";
+  const options = ["Accept and close brief", "Keep editing", "I'll test later", "Ask Idea to review"];
+  const review = answer("", {
+    tool_use_id: "review",
+    tool_input: { questions: [{ question, options: options.map(label => ({ label })) }] },
+    tool_response: { answers: { [question]: options[3] } },
+  });
+  assert.match(review.hookSpecificOutput.additionalContext, /Fix the gaps/);
+  assert.equal(pick(1, "partial", "Counts", labels.slice(0, 2)), undefined);
+  assert.equal(denied("src/app.js"), false);
+  assert.match(pick(1, "clarify"), /You are now the idea agent/);
+  assert.equal(denied("src/app.js"), true);
 });

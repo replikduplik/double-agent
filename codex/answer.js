@@ -70,18 +70,26 @@ function sessionTail({ transcript_path: file, session_id: session, turn_id: turn
   }
 }
 
-function recentAction(input) {
+function recentAction(input, text = sessionTail(input)) {
   const { session_id: session, turn_id: turn } = input;
-  const text = sessionTail(input);
   if (!text) return;
   try {
     if (!text.includes("<send_user_message_question_reply>") && !text.includes("<codex_delegation>")) return;
     // Work backwards from the latest user event. A later message, a turn
     // boundary, a partial record or a missing question invalidates the match.
-    let choice, created;
+    let choice, created, newerDialog = false;
     for (const line of text.trimEnd().split("\n").reverse()) {
       const { type, payload: p } = JSON.parse(line);
-      if (type === "event_msg" && ["task_started", "task_complete", "turn_aborted"].includes(p.type)) return;
+      if (!choice && type === "response_item" && p.type === "function_call" && p.name === "request_user_input_async") newerDialog = true;
+      if (type === "event_msg" && ["task_started", "task_complete", "turn_aborted"].includes(p.type)) {
+        // A reply in this turn can warrant a new question, never an action
+        // based on an earlier turn. Do not read past the boundary.
+        if (p.type === "task_started" && (!p.turn_id || p.turn_id === turn) &&
+            choice?.index === 0 && isBriefAnswer(choice.answer)) {
+          return newerDialog ? { awaitingBrief: true } : { unverifiedBrief: choice.callId };
+        }
+        return;
+      }
       if (type === "event_msg" && p.type === "item_completed" && p.thread_id === session && p.turn_id === turn) {
         const item = p.item;
         if (item?.type === "McpToolCall" && item.server === "codex_app" && item.tool === "create_thread") {

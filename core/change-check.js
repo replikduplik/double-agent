@@ -4,7 +4,8 @@ const { spawnSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const { accepted, statusText, protectedBriefs, lostBrief, consumeAcceptance } = require("./acceptance.js");
+const { accepted, checkStatus, statusText, protectedBriefs, lostBrief, consumeAcceptance } = require("./acceptance.js");
+const { verifiedChange } = require("./brief-change.js");
 const { protectedPath } = require("./guard.js");
 
 function listFiles(root, role) {
@@ -55,7 +56,9 @@ function pauseReason(store, session) {
   if (fs.existsSync(paused)) return fs.readFileSync(paused, "utf8");
 }
 
-function beforeTool(input, root, store) {
+function beforeTool(input, root, store, targets) {
+  const change = checkStatus(input, root, store, targets);
+  if (typeof change === "string") return change;
   if (!input.tool_use_id) return;
   const role = store.readRole(input.session_id);
   const file = stateFile(store, input.session_id, "before", input.tool_use_id);
@@ -63,7 +66,7 @@ function beforeTool(input, root, store) {
   const allowed = accepted(input, root, store);
   const briefs = protectedBriefs(statusText(root), allowed);
   fs.mkdirSync(store.rolesDir(), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ role, entries, briefs, allowed }), { mode: 0o600 });
+  fs.writeFileSync(file, JSON.stringify({ role, entries, briefs, allowed, change }), { mode: 0o600 });
 }
 
 function afterTool(input, root, store) {
@@ -72,10 +75,14 @@ function afterTool(input, root, store) {
   if (!fs.existsSync(file)) return;
   let reason;
   try {
-    const { role, entries, briefs = [], allowed } = JSON.parse(fs.readFileSync(file, "utf8"));
+    const { role, entries, briefs = [], allowed, change } = JSON.parse(fs.readFileSync(file, "utf8"));
     reason = compare(root, role, entries);
     const status = statusText(root);
-    if (lostBrief(briefs, status)) {
+    if (change) {
+      if (!verifiedChange(root, change, status)) {
+        reason = ["Could not verify the approved brief change for " + change.from + " in project/status.md.", reason].filter(Boolean).join(" ");
+      }
+    } else if (lostBrief(briefs, status)) {
       reason = ["An open brief left project/status.md without user acceptance.", reason].filter(Boolean).join(" ");
     }
     consumeAcceptance(input, root, store, allowed, status);

@@ -24,7 +24,7 @@
 <section class="band" style="padding-top:0"><div class="in">
 <p class="snapshot">Version 0.1.2 · <time datetime="2026-12-19">19 December 2026</time></p>
 <div class="nums">
-<div><b>135</b><span>automated Node.js tests</span></div>
+<div><b>341</b><span>automated Node.js tests</span></div>
 <div><b>30+</b><span>trials in real sessions</span></div>
 <div><b>3</b><span>Claude models: Haiku, Sonnet and Opus</span></div>
 <div><b>2</b><span>tools: Claude Code and Codex</span></div>
@@ -33,7 +33,8 @@
 <section class="band ask"><div class="in"><h2>Checked on every change</h2>
 <p class="lead">A set of automatic checks runs on Linux with two Node versions and on Windows whenever the code changes, and on macOS before every commit. They make sure each role writes only in its own area, that switching roles works, that the installer never overwrites what you already have, and that the buttons in Claude Code show the right role.</p>
 <p class="lead">An automated Codex check sends <code>save:</code> in the idea role and supplies a sample progress note. The first new session in that project starts in idea, the next in build. A message like <code>save: notes</code> leaves the shortcut inactive. Simulated Turkish and Spanish replies exercise the confirmation step. A declined or unmatched reply creates no save.</p>
-<p class="lead">Simulated Claude Code and Codex replies check that asking Idea to review leaves the chat in Build and keeps the brief open. The checks also cover ambiguous titles and repeated replies.</p>
+<p class="lead">Simulated Claude Code and Codex replies check that asking Idea to review leaves the chat in Build and keeps the brief open. The checks also cover switching to Build and requesting a review in one message. After clarification, a commit that updates the reviewed brief can keep its existing link. A commit for a different brief fails this check. Both tools recognize the English and Turkish open-brief headings. A question about a finding keeps the review active, while a new task ends it. A Claude Code replay also checks that the review survives background messages. Only clarification switches the chat to Idea. No follow-up accepts the brief.</p>
+<p class="lead">In a simulated Codex session, a late selection prompted one request for a fresh choice. The guard blocked a proposed code edit until a new answer arrived. A reported Skip produced no follow-up request.</p>
 <p class="lead">All ten status row tests passed locally on Claude Code 2.1.346 and 2.1.353. Version 2.1.295 could not load the row. The plugin now requires 2.1.346 or later.</p>
 <p class="lead">The guard was also fed 13,125 real commands from earlier sessions, without running any of them. It could not read one; none made it crash.</p>
 <p class="lead">Whether the agents follow their instructions is checked too: a small sample project is built, one message goes to a fresh session, and the response is graded, usually over three runs. After changing an instruction, this shows whether the agent still writes no code in an idea talk, plans before a large task, and runs the checks before it commits.</p>
@@ -69,9 +70,10 @@
 <li><b>A malformed link interrupted startup</b><span>Both tools now report the bad link and keep the role and open briefs. In one Claude trial the agent identified all three without opening a file.</span></li>
 <li><b>The status page fell behind</b><span>After a commit in a real project, it still said there was no code. A rule was added; two sample projects out of two then kept it current.</span></li>
 <li><b>A commit slipped past the wiki reminder</b><span>Codex committed by naming the files, which the reminder did not see. It now counts them, in both tools.</span></li>
+<li><b>Withdrawing a planned task</b><span>In local simulations, both tools required separate approval for an unstarted brief. Withdrawal kept the file, and a rename stopped when the new filename was taken.</span></li>
 <li><b>Handover after a failed commit</b><span>A blocked Git operation left a brief uncommitted, yet Codex offered Build. Local tests now check that the offer waits for a verified commit when one was requested.</span></li>
 <li><b>Skip left Codex waiting</b><span>The dialog closed but the agent started another wait. In a live retest without a reply, Codex left the question and all three choices in chat after one two-minute wait and stopped. The Skip button still needs a separate retest.</span></li>
-<li><b>Closing a brief too early</b><span>Codex closed a brief before the user accepted it. Automated checks now cover early closure, explicit acceptance and ambiguous replies when several briefs are open. The original command was denied in a local replay.</span></li>
+<li><b>Closing a brief too early</b><span>Codex closed a brief before the user accepted it. A local replay blocked the original command. In both tools, simulated replies now leave a three-phase brief open after phase one, even when the reply names it. With one other brief awaiting acceptance, only that brief can close.</span></li>
 <li><b>Committing without the checks</b><span>Told the work was tried and accepted, the build agent skipped the tests in four commits out of six. The commit rules now start with the checks; five out of five ran them.</span></li>
 <li><b>The installer printed an error when closed</b><span>Closing it at its question showed a stack trace. It now stops quietly and says nothing more was installed.</span></li>
 </ul></div></section>

@@ -21,7 +21,9 @@ const TARGET = ".codex/double-agent";
 const CLAUDE_REPO = "replikduplik/double-agent";
 const CLAUDE_PLUGIN = "double-agent@double-agent";
 const LEGACY_LINE = "Read CLAUDE.md before anything else; it holds this project's instructions.";
-const AGENTS_LINE = LEGACY_LINE + " If project/status.md exists and no role instructions arrived, read .codex/double-agent/skills/build/SKILL.md before implementing work. Keep briefs open until explicit user acceptance.";
+const FALLBACK = LEGACY_LINE + " If project/status.md exists and no role instructions arrived, read .codex/double-agent/skills/build/SKILL.md before implementing work.";
+const PREVIOUS_LINE = FALLBACK + " Keep briefs open until explicit user acceptance.";
+const AGENTS_LINE = FALLBACK + " Keep delivered briefs open until explicit user acceptance. Idea needs separate approval to withdraw or rename an unstarted brief.";
 // Where the Codex desktop app keeps its CLI, for users who have no `codex` on their PATH.
 const BUNDLED_CODEX = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex";
 
@@ -49,8 +51,12 @@ function mergeHooks(existing, template) {
 function withAgentsLine(text) {
   if (text === null) return AGENTS_LINE + "\n";
   if (text.split(/\r?\n/).some((line) => line.trim() === AGENTS_LINE)) return text;
-  if (text.split(/\r?\n/).includes(LEGACY_LINE)) {
-    return text.split(/(?<=\n)/).map(line => line.trimEnd() === LEGACY_LINE ? line.replace(LEGACY_LINE, AGENTS_LINE) : line).join("");
+  const old = [LEGACY_LINE, PREVIOUS_LINE];
+  const lines = text.split(/(?<=\n)/);
+  const index = lines.findIndex(line => old.includes(line.trimEnd()));
+  if (index >= 0) {
+    lines[index] = AGENTS_LINE + lines[index].slice(lines[index].trimEnd().length);
+    return lines.join("");
   }
   return AGENTS_LINE + "\n\n" + text;
 }

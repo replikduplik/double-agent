@@ -20,7 +20,7 @@ const hooks = () => JSON.parse(read(".codex/hooks.json")).hooks;
 
 test("a fresh install copies the rules, writes the hooks and AGENTS.md", () => {
   const { written, ignored, hooksChanged } = installCodex(root);
-  for (const file of ["core/guard.js", "core/commit-links.js", "core/git-calls.js", "skills/commit-scope.md", "skills/save-progress.md", "skills/save-choice.md", "core/save-progress.js", "core/brief-handover.js", "core/verify-brief.js", "codex/guard.js", "codex/handover.js", "skills/handover.md", "skills/setup/SKILL.md", "skills/idea/SKILL.md", "skills/build/SKILL.md", "skills/build/plan.md", "skills/idea/delivery-review.md", "skills/idea/write.md"]) {
+  for (const file of ["core/guard.js", "core/commit-links.js", "core/git-calls.js", "skills/commit-scope.md", "skills/save-progress.md", "skills/save-choice.md", "core/save-progress.js", "core/brief-handover.js", "core/brief-change.js", "core/review-question.js", "core/verify-brief.js", "codex/guard.js", "codex/handover.js", "skills/handover.md", "skills/setup/SKILL.md", "skills/idea/SKILL.md", "skills/build/SKILL.md", "skills/build/plan.md", "skills/idea/delivery-review.md", "skills/idea/change-brief.md", "skills/idea/write.md"]) {
     assert.ok(fs.existsSync(path.join(root, ".codex/double-agent", file)), file);
   }
   assert.ok(!fs.existsSync(path.join(root, ".codex/double-agent/hooks")), "Claude's hooks are not copied");
@@ -210,8 +210,13 @@ test("Both checks existing hooks before starting Claude and reports partial inst
 
 test("existing Codex projects gain the fallback once without losing project rules", () => {
   const previous = "Read CLAUDE.md before anything else; it holds this project's instructions.";
-  const updated = withAgentsLine(previous + "\r\n# Rules\r\n");
-  assert.equal(updated, AGENTS_LINE + "\r\n# Rules\r\n");
-  assert.equal(withAgentsLine(updated), updated);
-  assert.match(updated, /skills\/build\/SKILL.md/);
+  const fallback = previous + " If project/status.md exists and no role instructions arrived, read .codex/double-agent/skills/build/SKILL.md before implementing work. Keep briefs open until explicit user acceptance.";
+  for (const old of [previous, fallback]) {
+    const updated = withAgentsLine(old + "\r\n# Rules\r\n");
+    assert.equal(updated, AGENTS_LINE + "\r\n# Rules\r\n");
+    assert.equal(withAgentsLine(updated), updated);
+    assert.match(updated, /skills\/build\/SKILL.md/);
+    assert.match(updated, /separate approval.*unstarted brief/);
+    assert.equal(withAgentsLine(old + " Custom rule."), AGENTS_LINE + "\n\n" + old + " Custom rule.");
+  }
 });

@@ -1,7 +1,8 @@
 // Stop can continue a turn once. A reminder never grants permission to build.
 const fs = require("node:fs");
 const { fileURLToPath } = require("node:url");
-const { sessionTail } = require("./answer.js");
+const { sessionTail, recentAction } = require("./answer.js");
+const { unverifiedBrief } = require("../core/acceptance.js");
 const { findRoot, readInput, store } = require("./common.js");
 const { pauseReason } = require("../core/change-check.js");
 const { verifyBrief } = require("../core/verify-brief.js");
@@ -77,7 +78,11 @@ try {
   if (pauseReason(roles, input.session_id)) return;
   const tail = sessionTail(input);
   if (!tail) return;
-  if (missedTimeout(input, tail)) {
+  const late = recentAction(input, tail)?.unverifiedBrief;
+  if (late) {
+    const reason = unverifiedBrief(input, root, roles, late);
+    if (reason) console.log(JSON.stringify({ decision: "block", reason }));
+  } else if (missedTimeout(input, tail)) {
     console.log(JSON.stringify({
       decision: "block",
       reason: "The two-minute wait ended without a reply. Leave the original question and all numbered options in one final chat message. Invite a later typed answer. Do not open a dialog, wait again or take action.",

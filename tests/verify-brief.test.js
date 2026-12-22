@@ -51,6 +51,14 @@ test("a different commit or a link present only in the working copy is insuffici
   assert.throws(() => verifyBrief(root, unrelated, brief), /open brief link/);
 });
 
+test("a dangling link does not make a newly added file an amendment", () => {
+  write(status, link);
+  const before = commit(status);
+  write(brief, "# Edit\n");
+  commit(brief);
+  assert.throws(() => verifyBrief(root, before, brief));
+});
+
 test("a verified commit allows unrelated edits but rejects a changed brief", () => {
   const before = commit(status);
   write(brief, "# Edit\n");

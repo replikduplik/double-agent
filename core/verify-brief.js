@@ -17,8 +17,12 @@ function verifyBrief(root, before, brief) {
     throw new Error("No new commit directly following the recorded starting point.");
   }
   const files = git("diff-tree", "--relative", "--root", "--no-commit-id", "-r", "--name-only", "-z", head).split("\0");
-  if (!files.includes(brief) || !files.includes("project/status.md")) {
-    throw new Error("The new commit must include the brief and project/status.md.");
+  if (!files.includes(brief)) throw new Error("The new commit must include the requested brief.");
+  // If status did not change, its committed link below was already open in
+  // the parent. Only an existing brief may use this amendment path.
+  if (!files.includes("project/status.md")) {
+    if (before === "unborn") throw new Error("A first commit must include project/status.md.");
+    git("cat-file", "-e", before + ":./" + brief);
   }
   const status = git("show", head + ":./project/status.md");
   if (![...status.matchAll(OPEN_ITEM)].some(([, , link]) => path.posix.join("project", link) === brief)) {

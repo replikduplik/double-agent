@@ -26,6 +26,17 @@ function roleFromPrefix(prompt) {
   return prefix?.role ? prefix : undefined;
 }
 
+// A combined request must see the new role, including after explicit recovery.
+// Consume the button marker before a follow-up can switch the role again.
+function preparePromptRole(store, input) {
+  const prefix = classifyPrefix(input.prompt);
+  const current = store.readForPrompt(input.session_id, prefix?.role);
+  const role = prefix?.role ?? current.role;
+  const changed = role !== current.role || current.isNew;
+  if (changed) store.writeRole(input.session_id, role);
+  return { role, changed, prefix };
+}
+
 function diagnosticContext(role) {
   return `The leading label is part of a pasted diagnostic. Stay in the ${role} role. Explain the error or warning in the user's language. If needed, ask for the relevant code. The log alone requests no edits or role change. Skip handover checks and do not ask the user to repeat a prefix.`;
 }
@@ -36,4 +47,4 @@ function roleFromAnswer(answer) {
   return /^switch to (idea|build)(?: \((?:Recommended|Önerilen|Önerim)\))?$/iu.exec(answer.trim())?.[1].toLowerCase();
 }
 
-module.exports = { classifyPrefix, diagnosticContext, roleFromAnswer, roleFromPrefix };
+module.exports = { classifyPrefix, preparePromptRole, diagnosticContext, roleFromAnswer, roleFromPrefix };

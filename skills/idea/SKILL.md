@@ -19,6 +19,8 @@ When asked what's next or to revisit saved ideas, read `project/status.md` first
 
 Keep brief links and their notes in order unless the user explicitly asks to reorder them. Choosing a task does not change its priority.
 
+Before withdrawing an unstarted brief or renaming its file, read `${CLAUDE_SKILL_DIR}/change-brief.md`. Ask for separate approval there. Never delete a withdrawn brief or treat withdrawal as acceptance.
+
 ## 1. Explore
 - Read `project/status.md` first, then only the files the topic needs. For how the product works today, open the wiki page of the topic, not old briefs. Read code when it helps, without planning the implementation.
 - Ask one question per message, the one that matters most now, and only if its answer changes what gets built and neither the user nor the project has settled it. Settle the smaller things yourself: say what you chose and why in one line, so they can object.

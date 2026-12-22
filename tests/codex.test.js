@@ -590,16 +590,20 @@ test("only the single pending brief can close on an explicit reply, in that turn
   assert.equal(decide("apply_patch", changeBrief(pendingBrief)), "deny");
 });
 
-test("ambiguous replies ask for a name and never accept multiple briefs", () => {
-  const other = secondBrief + ": awaiting user acceptance";
-  for (const rows of [[firstBrief, secondBrief], [pendingBrief, other]]) {
-    setBriefs(...rows);
-    assert.match(say("Denedim, çalışıyor."), /Ask which brief/);
-    assert.equal(decide("apply_patch", changeBrief(rows[0])), "deny");
-    assert.match(say("Kabul ediyorum: Priority"), /priority\.md/);
-    assert.equal(decide("apply_patch", changeBrief(rows[1])), "allow");
-    assert.equal(decide("apply_patch", changeBrief(rows[0])), "deny");
+test("naming a brief resolves ambiguity only when it awaits acceptance", () => {
+  setBriefs(firstBrief, secondBrief);
+  for (const reply of ["Denedim, çalışıyor.", "Kabul ediyorum: Priority"]) {
+    assert.match(say(reply), /not awaiting user acceptance/);
+    assert.equal(decide("apply_patch", changeBrief(firstBrief)), "deny");
+    assert.equal(decide("apply_patch", changeBrief(secondBrief)), "deny");
   }
+  const other = secondBrief + ": awaiting user acceptance";
+  setBriefs(pendingBrief, other);
+  assert.match(say("Denedim, çalışıyor."), /Ask which brief/);
+  assert.equal(decide("apply_patch", changeBrief(pendingBrief)), "deny");
+  assert.match(say("Kabul ediyorum: Priority"), /priority\.md/);
+  assert.equal(decide("apply_patch", changeBrief(other)), "allow");
+  assert.equal(decide("apply_patch", changeBrief(pendingBrief)), "deny");
 });
 
 test("Codex pauses after an opaque tool closes a brief without acceptance", () => {
@@ -889,7 +893,7 @@ test("Codex verifies the review choice once and leaves both briefs protected in 
   const context = JSON.parse(check().stdout).hookSpecificOutput.additionalContext;
   assert.match(context, /Idea review requested for "project\/briefs\/counts.md"/);
   assert.match(context, /separate read-only Idea reviewer/);
-  assert.match(context, /Stop and wait for the user/);
+  assert.match(context, /clean result and stop without a dialog/);
   assert.equal(check().stdout, "");
   for (const row of [pendingBrief, secondBrief]) {
     assert.equal(decide("apply_patch", changeBrief(row), { transcript_path: file }), "deny");
@@ -932,4 +936,39 @@ test("Codex checks the original warning dialog before forwarding a review", () =
   write(question, event);
   assert.match(JSON.parse(check().stdout).hookSpecificOutput.additionalContext, /Idea review requested for "project\/briefs\/counts.md"/);
   assert.equal(decide("apply_patch", changeBrief(pendingBrief), { transcript_path: file }), "deny");
+});
+
+test("Codex verifies a review follow-up before switching this session to Idea", () => {
+  setBriefs(pendingBrief, secondBrief);
+  fs.mkdirSync(path.join(root, "project/briefs"));
+  fs.writeFileSync(path.join(root, "project/briefs/counts.md"), "# Counts");
+  const labels = ["Eksikleri düzelt", "Kararları netleştir", "Şimdilik bekle"];
+  const { file, question, event, write } = questionLog(labels[1], "Counts — Idea incelemesi bitti. Nasıl devam edelim?", labels);
+  const check = () => run("guard.js", {
+    tool_name: "exec_command", tool_input: { command: "git status --short" }, transcript_path: file,
+  }).stdout;
+  assert.match(say("Idea incelesin: Counts"), /Eksikleri düzelt/);
+  say(event.payload.item.content[0].text);
+  write(event);
+  assert.equal(check(), "");
+  assert.equal(decide("apply_patch", add("src/app.js")), "allow");
+  write(question, event);
+  assert.match(JSON.parse(check()).hookSpecificOutput.additionalContext, /You are now the idea agent/);
+  assert.equal(check(), "");
+  assert.equal(decide("apply_patch", add("src/app.js")), "deny");
+});
+
+test("typed follow-ups apply only to the latest review of a still pending brief", () => {
+  setBriefs(pendingBrief);
+  fs.mkdirSync(path.join(root, "project/briefs"));
+  fs.writeFileSync(path.join(root, "project/briefs/counts.md"), "# Counts");
+  assert.equal(say("Clarify decisions"), "");
+  say("Ask Idea to review");
+  assert.match(say("Eksikleri düzelt"), /only confirmed gaps.*rerun checks/);
+  assert.equal(decide("apply_patch", changeBrief(pendingBrief)), "deny");
+  assert.equal(say("Clarify decisions"), "");
+  say("Ask Idea to review");
+  setBriefs(firstBrief);
+  assert.match(say("Clarify decisions"), /Cannot verify/);
+  assert.equal(decide("apply_patch", add("src/app.js")), "allow");
 });

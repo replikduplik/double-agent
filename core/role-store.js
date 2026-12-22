@@ -2,6 +2,7 @@
 // passes its own data folder, so the agent cannot reach the role through the project.
 const fs = require("node:fs");
 const path = require("node:path");
+const { createHash } = require("node:crypto");
 
 const ROLES = ["idea", "build"];
 // What a role file may hold. hooks/register.tsx cannot import this file, so it repeats the
@@ -27,11 +28,15 @@ function roleStore({ dataDir, projectDir, savedKey = savedName(projectDir), data
   }
 
   const roleFile = (sessionId) => sessionFile("roles", sessionId);
+  const clarificationFile = sessionId => sessionFile("roles", "clarification-" +
+    createHash("sha256").update(JSON.stringify([fs.realpathSync(projectDir), sessionId])).digest("hex"));
 
   function writeRole(sessionId, role) {
     if (!ROLES.includes(role)) throw new Error(`unknown role: ${role}`);
     const file = roleFile(sessionId);
     fs.mkdirSync(path.dirname(file), { recursive: true });
+    // Leaving Idea ends an unfinished clarification, even via a slash command.
+    if (role === "build") fs.rmSync(clarificationFile(sessionId), { force: true });
     fs.writeFileSync(file, role);
   }
 
@@ -97,7 +102,7 @@ function roleStore({ dataDir, projectDir, savedKey = savedName(projectDir), data
       const folder = path.dirname(sessionFile(kind, "any"));
       if (!fs.existsSync(folder)) continue;
       for (const name of fs.readdirSync(folder)) {
-        if (kind === "roles" && !/^(?:before|paused|progress|handover|acceptance|brief)-[a-f0-9]{64}$/.test(name)) continue;
+        if (kind === "roles" && !/^(?:before|paused|progress|handover|acceptance|brief|clarification)-[a-f0-9]{64}$/.test(name)) continue;
         const file = path.join(folder, name);
         const stat = fs.statSync(file, { throwIfNoEntry: false });
         if (stat && stat.mtimeMs < oldest) fs.rmSync(file, { force: true });
@@ -105,7 +110,7 @@ function roleStore({ dataDir, projectDir, savedKey = savedName(projectDir), data
     }
   }
 
-  return { dropOldFiles, readForPrompt, readRecord, readRole, rolesDir: () => path.dirname(roleFile("any")), saveRole, sessionFile, takeSavedRole, writeRole };
+  return { clarificationFile, dropOldFiles, readForPrompt, readRecord, readRole, rolesDir: () => path.dirname(roleFile("any")), saveRole, sessionFile, takeSavedRole, writeRole };
 }
 
 module.exports = { InvalidRoleRecord, ROLE_RECORD, ROLES, roleStore, savedName };

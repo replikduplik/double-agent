@@ -7,20 +7,18 @@ const path = require("node:path");
 
 try {
   const store = require("./role-store.js");
-  const { recordAcceptance } = require("../core/acceptance.js");
+  const { recordAcceptance, expireAcceptance } = require("../core/acceptance.js");
   const { resume } = require("../core/change-check.js");
   const { roleText, skillDir } = require("../core/role-text.js");
-  const { classifyPrefix, diagnosticContext } = require("../core/role-switch.js");
+  const { preparePromptRole, diagnosticContext } = require("../core/role-switch.js");
   const { usesLayout } = require("../core/guard.js");
 
   const input = JSON.parse(fs.readFileSync(0, "utf8"));
-  const { role: prefixRole, word, diagnostic } = classifyPrefix(input.prompt) ?? {};
-
   if (usesLayout(process.env.CLAUDE_PROJECT_DIR)) {
-    if (input.prompt?.trim()) resume(store, input.session_id);
-    const current = store.readForPrompt(input.session_id, prefixRole);
-    const role = prefixRole ?? current.role;
-    let guidance = recordAcceptance(input, process.env.CLAUDE_PROJECT_DIR, store) ?? (diagnostic ? diagnosticContext(role) : "");
+    if (isBackgroundPrompt(input)) return expireAcceptance(input, process.env.CLAUDE_PROJECT_DIR, store);
+    resume(store, input.session_id);
+    const { role, changed, prefix } = preparePromptRole(store, input);
+    let guidance = recordAcceptance(input, process.env.CLAUDE_PROJECT_DIR, store) ?? (prefix?.diagnostic ? diagnosticContext(role) : "");
     // Desktop sends a generic message even after an offer naming specific files.
     if (/^commit (?:changes|the working tree changes with a sensible message)\.?$/i.test(input.prompt?.trim())) {
       const dir = skillDir(role);
@@ -28,10 +26,9 @@ try {
       const scope = fs.readFileSync(path.join(dir, "..", "commit-scope.md"), "utf8");
       guidance = `Read ${rules.split(path.sep).join("/")} in a separate step before inspecting changes. Apply the following rules to this commit.\n\n${scope}`;
     }
-    if (role !== current.role || current.isNew) {
-      store.writeRole(input.session_id, role);
-      const how = prefixRole
-        ? `with the "${word}:" prefix; the rest of the message is their request`
+    if (changed && store.readRole(input.session_id) === role) {
+      const how = prefix?.role
+        ? `with the "${prefix.word}:" prefix; the rest of the message is their request`
         : "with the button above the prompt";
       // The slash command loads the instructions by itself; the prefix and the button have to add them.
       const instructions = [`The user switched roles ${how}.`, roleText(role), guidance].filter(Boolean);
@@ -43,6 +40,14 @@ try {
     `double-agent: the role could not be read or changed (${err.message}). The guard still applies.`,
     `double-agent could not read or change this session's role (${err.message}). Tell the user before anything else: a role they asked for may not be active, and writes outside the current role's area are still blocked.`,
   );
+}
+
+// Explore can report back through the prompt hook. A report is never a user choice.
+function isBackgroundPrompt(input) {
+  const text = input.prompt?.trim() ?? "";
+  return !text || input.isMeta === true || text.startsWith("<system-reminder>") ||
+    text.startsWith("<task-notification>") || text.startsWith("[Subagent hand-back]") ||
+    /^(?:Another Claude session sent a message:\s*)?<agent-message[\s>]/.test(text);
 }
 
 function reply(systemMessage, additionalContext) {

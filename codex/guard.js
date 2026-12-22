@@ -5,7 +5,7 @@ const path = require("node:path");
 const { findViolation, realPath, shellTargets } = require("../core/guard.js");
 const { rememberChoice, checkHandover } = require("../core/brief-handover.js");
 const { checkCommitLinks } = require("../core/commit-links.js");
-const { checkStatus, recordChoice } = require("../core/acceptance.js");
+const { recordChoice, unverifiedBrief } = require("../core/acceptance.js");
 const { pauseReason, beforeTool, afterTool } = require("../core/change-check.js");
 const { wikiReminder } = require("../core/wiki-reminder.js");
 const { roleText } = require("../core/role-text.js");
@@ -36,15 +36,17 @@ try {
     const action = paused ? undefined : recentAction(input);
     rememberChoice(roles, root, input.session_id, action?.write, action?.callId);
     const role = applyAction(action, roles, root, input.session_id);
-    let additionalContext = recordChoice(input, root, roles, action?.brief);
+    let additionalContext = action?.unverifiedBrief
+      ? unverifiedBrief(input, root, roles, action.unverifiedBrief)
+      : recordChoice(input, root, roles, action?.brief);
     if (action?.save) additionalContext = saveProgress(roles, input.session_id, action.callId);
     if (role && role !== roles.readRole(input.session_id)) {
       additionalContext = `double-agent: switched to the ${role} agent with the user's answer.\n\n${roleText(role)}`;
       roles.writeRole(input.session_id, role);
     }
-    const monitored = SHELL_TOOLS.has(input.tool_name) || input.tool_name === "apply_patch";
-    const reason = paused ?? checkHandover(roles, root, input) ?? check(input, root, roles) ?? reminder(input, root, roles) ??
-      (monitored ? beforeTool(input, root, roles) : null);
+    const waiting = action?.unverifiedBrief || action?.awaitingBrief;
+    const reason = paused ?? (waiting ? waitForChoice(input) : undefined)
+      ?? checkHandover(roles, root, input) ?? check(input, root, roles);
     if (reason) {
       console.log(
         JSON.stringify({
@@ -64,6 +66,12 @@ try {
   process.exit(2);
 }
 
+function waitForChoice(input) {
+  if (SHELL_TOOLS.has(input.tool_name) && input.tool_input.command === "git status --short") return;
+  if (["request_user_input_async", "sleep", "clock.sleep"].includes(input.tool_name)) return;
+  return "Wait for a fresh brief choice before taking action.";
+}
+
 function check(input, root, roles) {
   let targets;
   if (input.tool_name === "apply_patch") {
@@ -80,7 +88,7 @@ function check(input, root, roles) {
   return ownFile(targets, root) ?? findViolation({
     role: roles.readRole(input.session_id), targets, root, rolesDir: roles.rolesDir(),
     sessionsDir: path.join(codexHome, "sessions"),
-  }) ?? checkStatus(input, root, roles, targets);
+  }) ?? reminder(input, root, roles) ?? beforeTool(input, root, roles, targets);
 }
 
 function reminder(input, root, roles) {
