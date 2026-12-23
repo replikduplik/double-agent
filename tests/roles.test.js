@@ -380,6 +380,38 @@ test("a patch applied with git counts its files", () => {
   assert.equal(shellDenied("git apply < change.patch"), true, "a patch from the input cannot be read");
 });
 
+test("a patch the guard cannot read yet tells the agent how to go on, without asking the user", () => {
+  const { shellTargets } = require("../core/guard.js");
+  git("init", "-q", "-b", "main");
+  commit("src/app.js", "feat: app");
+  const file = path.join(root, "src", "app.js");
+  const original = fs.readFileSync(file);
+  fs.writeFileSync(file, "x\ny\n");
+  const diff = spawnSync("git", ["diff"], { cwd: root, encoding: "utf8" }).stdout;
+  fs.writeFileSync(file, original);
+  const write = "cat > change.patch <<'EOF'\n" + diff + "EOF\n";
+  const reason = command => shellTargets(command, root, root).reason;
+  for (const command of [
+    write + "git apply --cached change.patch", // the file is not there yet
+    "git apply --cached <<'EOF'\n" + diff + "EOF",
+    'git apply --cached "$PATCH_FILE"',
+  ]) {
+    assert.equal(shellDenied(command), true, command);
+    assert.match(reason(command), /Write it to a file in an earlier command/, command);
+    assert.doesNotMatch(reason(command), /ask the user/, command);
+  }
+  // The advised way works, and the guard still looks at what the patch touches.
+  assert.equal(shellDenied(write), false);
+  fs.writeFileSync(path.join(root, "change.patch"), diff);
+  assert.equal(shellDenied("git apply --check change.patch"), false);
+  assert.equal(shellDenied("git apply --cached change.patch"), false);
+  setRole("idea");
+  assert.equal(shellDenied("git apply --cached change.patch"), true);
+  // Other commands the guard cannot read still go to the user.
+  assert.match(reason("git reset --hard missing-revision"), /Stop and ask the user for explicit file paths/);
+  assert.match(reason("cd $SOMEWHERE && git apply change.patch"), /Stop and ask the user for explicit file paths/);
+});
+
 test("Git Bash drive paths are read as Windows paths", () => {
   const { nativePath } = require("../core/shell.js");
   assert.equal(nativePath("/c/Users/me/app/src/a.js", "win32"), "C:\\Users\\me\\app\\src\\a.js");

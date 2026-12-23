@@ -122,7 +122,7 @@ function writeTargets(command, cwd, vars = {}) {
       add(gitOperands(git.args, git.cwd), git.cwd, true);
       const params = git.args.map(word => expand(word, git.cwd, known));
       if (["stash", "clean", "reset", "apply"].includes(params[0]?.text) && params.some(arg => arg.dynamic)) {
-        throw new ParseError("unresolved Git arguments");
+        throw new ParseError("unresolved Git arguments", params[0].text === "apply" ? PATCH_ADVICE : undefined);
       }
       targets.push(...wholeTreeTargets(params.map(word => word.text), git.cwd));
     }
@@ -179,6 +179,11 @@ function gitOperands(args, cwd) {
     default: return [];
   }
 }
+
+// A patch is read before the command runs, so one written by the same command is not there yet.
+// The agent can solve that alone. The guard still checks the files the patch touches.
+const PATCH_ADVICE = "The guard reads a patch before the command runs. Write it to a file in an earlier command, " +
+  "check it with git apply --check, then run git apply with that literal path.";
 
 // git commands that change many files at once: stash, clean, reset --hard and apply. Git itself
 // is asked which files they would touch, so ordinary use stays open and only those files count.
@@ -272,7 +277,7 @@ function patchPreview(cwd, args) {
     else throw new ParseError("unsupported git apply option");
   }
   if (preview && !apply) return [];
-  if (!patches.length || patches.includes("-")) throw new ParseError("give git apply a patch file");
+  if (!patches.length || patches.includes("-")) throw new ParseError("git apply has no patch file", PATCH_ADVICE);
   return run(cwd, "apply", "--numstat", "-z", ...flags, "--", ...patches).map((entry) => {
     const file = /^(?:\d+|-)\t(?:\d+|-)\t(.+)$/s.exec(entry)?.[1];
     if (!file) throw new ParseError("unexpected git apply output");
@@ -286,7 +291,9 @@ function run(cwd, ...args) {
   const result = spawnSync("git", ["--no-optional-locks", "-c", "core.quotePath=false", ...args], {
     cwd, encoding: "utf8", env: { ...process.env, LC_ALL: "C" }, timeout: 5000,
   });
-  if (result.error || result.status !== 0) throw new ParseError(`git ${args[0]} inspection failed`);
+  if (result.error || result.status !== 0) {
+    throw new ParseError(`git ${args[0]} inspection failed`, args[0] === "apply" ? PATCH_ADVICE : undefined);
+  }
   if (args[0] === "clean" || args[0] === "rev-parse") return result.stdout.split(/\r?\n/).filter(Boolean);
   if (result.stdout && !result.stdout.endsWith("\0")) throw new ParseError("incomplete Git file list");
   return result.stdout.split("\0").filter(Boolean);

@@ -164,6 +164,39 @@ for (const host of ["claude", "codex"]) {
     flow.guard(removeLink(host, tagsRow, "pending"), { grant: tags });
   });
 
+  for (const message of acceptance.loose) {
+    test(host + " a named acceptance closes only its brief — " + message, t => {
+      const { flow } = startCase(t, host, "named acceptance", "multiple");
+      flow.prompt(message, { grant: tags, context: /accepted only "project\/briefs\/tags.md"/ });
+      flow.guard(removeLink(host, searchRow), { ...blocked, grant: tags });
+      flow.guard(removeLink(host, tagsRow, "pending"), { grant: tags });
+    });
+  }
+
+  for (const message of acceptance.talk) {
+    test(host + " ordinary talk is not an acceptance — " + message, t => {
+      const { flow } = startCase(t, host, "ordinary talk", "multiple");
+      flow.prompt(message);
+      flow.guard(removeLink(host, tagsRow), blocked);
+      flow.guard(removeLink(host, searchRow, "other"), blocked);
+    });
+  }
+
+  test(host + " a title that ends like a commit request is not cut short", t => {
+    const { project, flow } = startCase(t, host, "commit title", "multiple");
+    const rename = (...titles) => {
+      const rows = [tagsRow.replace("[Tags]", `[${titles[0]}]`), searchRow.replace("[Search]", `[${titles[1]}]`)];
+      fs.writeFileSync(path.join(project.root, status), "## Open briefs\n" + rows.join("\n") + "\n");
+      flow.checkpoint();
+    };
+    rename("Auto commit", "Search");
+    flow.prompt("I accept Auto commit", { grant: tags, context: /accepted only "project\/briefs\/tags.md"/ });
+    rename("Auto commit", "Auto");
+    flow.prompt("I accept: Auto commit", { context: /Ask which brief/ });
+    rename("Commit it", "Search");
+    flow.prompt("I accept, commit it", { context: /Ask which brief/ });
+  });
+
   test(host + " an explicit Build prefix can accept one pending brief from Idea", t => {
     const { flow } = startCase(t, host, "combined acceptance", "single", "idea");
     flow.prompt(roleInputs.accept, { role: "build", grant: tags, context: /accepted only "project\/briefs\/tags.md"/ });

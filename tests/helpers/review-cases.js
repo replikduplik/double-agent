@@ -81,6 +81,11 @@ const denied = { role: "idea", permission: "deny", reason: /brief commit could n
 const acceptance = {
   generic: ["Kabul ediyorum", "I accept", "Denedim, çalışıyor", "tried it, works. commit"],
   named: ["I accept: Tags", "Kabul ediyorum: tags.md"],
+  // The colon and a commit request in the same message are optional.
+  loose: ["Kabul ediyorum Tags", "I accept : tags.md", "Kabul ediyorum Tags, commit et", "I accept: Tags, commit it.",
+    "Kabul ediyorum: Tags ama henüz commit etme"],
+  // Without a colon anything but an exact title or filename is ordinary talk.
+  talk: ["Kabul ediyorum ama Tags eksik", "I accept the risk", "I accept Tags and Search", "Tags'i kabul ediyorum", "I acceptTags"],
   commitOnly: "Commit changes",
 };
 const roleInputs = {

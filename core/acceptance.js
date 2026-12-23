@@ -183,14 +183,20 @@ function recordAcceptance(input, root, store) {
       : b.pending);
     return reviewRequest(root, matches, file);
   }
-  const named = /^(?:kabul ediyorum|i accept):\s*(.+)$/.exec(reply);
-  if (!named && !acceptance.test(reply.replace(commitSuffix, ""))) return;
+  // "I accept, commit it" is read first, so a commit request never becomes a name.
+  const plain = acceptance.test(reply.replace(commitSuffix, ""));
+  const named = plain ? null : /^(?:kabul ediyorum|i accept)(\s*:\s*|\s+)(.+)$/.exec(reply);
+  if (!named && !plain) return;
   const open = openBriefs(fs.readFileSync(statusFile(root), "utf8"));
   if (!open.length) return;
   // Resolve a name before checking readiness. A different pending brief or
   // a duplicate title must never silently replace the user's target.
-  const matches = named ? open.filter(b => [b.title, path.posix.basename(b.file)].some(s => normalize(s) === named[1]))
+  // A title may itself end like a commit request, so try the reply with and without it.
+  const names = named && [named[2], named[2].replace(commitSuffix, "")];
+  const matches = named ? open.filter(b => [b.title, path.posix.basename(b.file)].some(s => names.includes(normalize(s))))
     : open.filter(b => b.pending);
+  // Without a colon only an exact title or filename counts: "I accept the risk" is ordinary talk.
+  if (named && !named[1].includes(":") && !matches.length) return;
   if ((!named && !matches.length) || (matches.length === 1 && !matches[0].pending)) {
     return "Keep all briefs open. The requested work is not awaiting user acceptance. Explain what remains and clarify what the user tested. Do not mark it ready based on this reply.";
   }

@@ -9,7 +9,13 @@ const path = require("node:path");
 // command substitution. Commands inside $(...), `...`, <(...) are returned as
 // extra segments. Not handled: sh -c "...", eval, aliases.
 
-class ParseError extends Error {}
+// advice says what the agent should do instead, when asking the user is not the answer.
+class ParseError extends Error {
+  constructor(message, advice) {
+    super(message);
+    this.advice = advice;
+  }
+}
 
 function tokenize(src) {
   const segments = [];

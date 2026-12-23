@@ -10,7 +10,8 @@ function shellTargets(command, cwd, root, variables = {}) {
     return { targets: writeTargets(command, cwd, { CLAUDE_PROJECT_DIR: root, ...variables }) };
   } catch (err) {
     if (!(err instanceof ParseError)) throw err;
-    return { reason: `The command could not be read (${err.message}). Stop and ask the user for explicit file paths before retrying.` };
+    const advice = err.advice ?? "Stop and ask the user for explicit file paths before retrying.";
+    return { reason: `The command could not be read (${err.message}). ${advice}` };
   }
 }
 
