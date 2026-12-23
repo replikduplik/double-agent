@@ -7,6 +7,7 @@ const { session, status, writeBrief, buildQuestion, offer, denied, removeLink, s
 const { sessionContext } = require("../core/session-context.js");
 const { recordAcceptance } = require("../core/acceptance.js");
 const { openFiles } = require("../core/brief-handover.js");
+const { roleText } = require("../core/role-text.js");
 
 const list = fs.readFileSync(path.join(__dirname, "helpers", "status-examples.ts"), "utf8");
 const examples = JSON.parse(list.slice(list.indexOf("examples = ") + "examples = ".length));
@@ -94,6 +95,24 @@ test("a role command typed as the reply to a pause resumes the session", t => {
   flow.after(tool, { pause: /Session paused/ });
   flow.command("idea", { role: "idea" });
   flow.guard({ ...tool, tool_use_id: "next" });
+});
+
+test("a session start in a large project arrives whole", t => {
+  const { project } = startCase(t, "claude", "large");
+  const { root } = project;
+  const store = project.store("claude");
+  fs.mkdirSync(path.join(root, "project/wiki"), { recursive: true });
+  for (let i = 0; i < 150; i++) fs.writeFileSync(path.join(root, `project/wiki/a-rather-long-topic-name-${i}.md`), "# T\n");
+  const topics = Array.from({ length: 12 }, (_, i) => `- Topic ${i}: ${"decided and proposed ".repeat(20)}`).join("\n");
+  const rows = page("- [ ] [Tags](briefs/tags.md)") + "\n## In progress\n" + topics + "\n";
+  fs.writeFileSync(path.join(root, status), rows);
+  const { context } = sessionContext({ root, source: "startup", sessionId: session, store });
+  const text = context.join("\n\n");
+  assert.ok(text.length <= 9500, String(text.length));
+  assert.equal(context[0], roleText("build"));
+  assert.match(text, /Open briefs:\n- Tags: project\/briefs\/tags\.md/);
+  assert.match(text, /a-rather-long-topic-name-0\.md[\s\S]*\(Shortened\. Read the rest in the project\.\)/);
+  assert.match(text, /Left unfinished by an earlier session[\s\S]*Topic 0:/);
 });
 
 test("every temporary record expires", () => {

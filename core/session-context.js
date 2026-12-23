@@ -9,16 +9,33 @@ const { InvalidRoleRecord } = require("./role-store.js");
 
 const MAX_STATUS_LINES = 30;
 const MAX_FILES = 10;
+// Claude Code replaces hook output above 10,000 characters with its first 2,000, so a longer
+// text would cost the session most of its role and all of the project's state.
+const MAX_CONTEXT = 9500;
 const LINKED_FOLDERS = ["project", "docs/plans", "docs/reports", "docs/questions"];
 
 // A project file that cannot be read must not cost the session its role.
 function sessionContext(options) {
   try {
-    return projectContext(options);
+    const result = projectContext(options);
+    return result && { ...result, context: fitted(result.context) };
   } catch (error) {
     const problem = `double-agent could not read the state of this project (${error.code ?? error.message}). Tell the user before the first task. Read project/status.md yourself if you can.`;
     return { context: [roleText(options.store.readRole(options.sessionId)), problem], notices: [problem] };
   }
+}
+
+// Shortens the longest list, never the role, until everything fits.
+function fitted([role, ...parts]) {
+  const cut = "\n(Shortened. Read the rest in the project.)";
+  const size = () => [role, ...parts].join("\n\n").length;
+  while (size() > MAX_CONTEXT) {
+    const longest = parts.reduce((best, part, i) => (part.length > parts[best].length ? i : best), 0);
+    const lines = (parts[longest] ?? "").replace(cut, "").split("\n");
+    if (lines.length < 2) break;
+    parts[longest] = lines.slice(0, -Math.ceil(lines.length / 10)).join("\n") + cut;
+  }
+  return [role, ...parts];
 }
 
 // Returns null in a project without the layout. store: a role store (role-store.js).

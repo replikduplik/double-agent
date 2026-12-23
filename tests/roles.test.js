@@ -653,7 +653,8 @@ function answer(text, extra = {}) {
 }
 
 test("Claude delivers the Idea dialog separately from Build acceptance and handover", () => {
-  const instructions = JSON.parse(say("idea: edit a task")).hookSpecificOutput.additionalContext;
+  const role = JSON.parse(say("idea: edit a task")).hookSpecificOutput.additionalContext;
+  const instructions = fs.readFileSync(/`([^`]+summary\.md)`/.exec(role)[1], "utf8");
   assert.match(instructions, /AskUserQuestion/);
   const question = "Write the edit task brief?";
   const labels = ["Write and commit the brief", "Write the brief only", "Keep editing"];

@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { test } = require("node:test");
-const { roleText, skillDir } = require("../core/role-text.js");
+const { codexText, roleText, skillDir } = require("../core/role-text.js");
 
 test("Windows line endings keep skill metadata out of the instructions", (t) => {
   t.mock.method(fs, "readFileSync", () => "---\r\nname: idea\r\n---\r\n\r\nFirst\r\nSecond\r\n");
@@ -28,26 +28,38 @@ for (const role of ["idea", "build"]) {
   });
 }
 
-test("Codex dialogs use one bounded wait in hooks and direct skills", () => {
-  const texts = ["idea", "build", "setup"].flatMap(role => [
-    roleText(role),
-    fs.readFileSync(path.join(skillDir(role), "SKILL.md"), "utf8"),
-  ]);
+// Claude Code replaces hook output above 10,000 characters with its first 2,000. The role shares
+// that room with the project's state. Move rules for one moment to a file instead of raising this.
+test("the role instructions stay short enough to arrive whole", () => {
+  for (const role of ["idea", "build"]) {
+    const text = roleText(role).replaceAll(skillDir(role), "");
+    assert.ok(text.length <= 6500, `${role}: ${text.length} characters`);
+  }
+});
+
+test("every role shares one dialog rule and Codex adds its bounded wait", () => {
+  const read = file => fs.readFileSync(path.join(skillDir("idea"), "..", file), "utf8");
+  const texts = ["idea", "build", "setup"].flatMap(role => [roleText(role), read(role + "/SKILL.md")]);
   const rules = texts.map(text => text.match(/^For every choice dialog,.*$/m)?.[0]);
   assert.equal(new Set(rules).size, 1);
-  assert.match(rules[0], /request_user_input_async.*AskUserQuestion.*even if no wait tool is available/);
-  assert.match(rules[0], /If the question tool is unavailable or fails to open/);
-  const handover = fs.readFileSync(path.join(skillDir("idea"), "..", "handover.md"), "utf8");
-  for (const text of [...texts, handover]) {
+  assert.match(rules[0], /question tool first: AskUserQuestion in Claude Code, request_user_input_async in Codex/);
+  assert.match(rules[0], /one short question.*exact labels.*unavailable or fails to open, ask in chat/);
+  assert.match(rules[0], /skip or cancellation, stop the pending action without asking again\. Silence and defaults grant nothing/);
+  assert.match(rules[0], /In Codex, also follow `codex-dialogs\.md` in the folder above/);
+  for (const text of texts) assert.doesNotMatch(text, /clock\.sleep/);
+
+  const codex = read("codex-dialogs.md");
+  assert.ok(codexText().startsWith(codex.trim()));
+  assert.match(codex, /request_user_input_async even if no wait tool is available/);
+  assert.match(codex, /clock\.sleep once with duration_ms 120000.*Never repeat the wait/);
+  assert.match(codex, /unanswered timeout.*original question and every option numbered in order/);
+  assert.match(codex, /Do not reopen the dialog.*latest unanswered question in this chat/);
+  const handover = read("handover.md");
+  for (const text of [...texts, codex, handover]) {
     assert.doesNotMatch(text, /cannot (?:ask and )?wait.*offer the choices in chat/i);
   }
-  assert.match(rules[0], /one short question.*exact labels/);
-  assert.match(rules[0], /clock\.sleep once with duration_ms 120000.*Never repeat the wait/);
-  assert.match(rules[0], /unanswered timeout.*original question and every option numbered in order/);
-  assert.match(rules[0], /Do not reopen the dialog.*latest unanswered question in this chat/);
   assert.match(handover, /Şimdilik geçme.*Not now.*finish immediately in the current role/);
   assert.doesNotMatch(handover, /across Codex sleep intervals/);
-  assert.match(rules[0], /skip or cancellation, stop the pending action without repeating/);
 });
 
 test("both commit paths inspect individual edits and Idea resolves the review first", () => {
@@ -63,7 +75,10 @@ test("both commit paths inspect individual edits and Idea resolves the review fi
 });
 
 test("Build offers acceptance immediately after final checks in both tools", () => {
-  const text = roleText("build");
+  const role = roleText("build");
+  assert.match(role, /checks pass, read `accept\.md` and in the same turn.*open the acceptance dialog/);
+  assert.match(role, /Passing checks, a commit request or praise is not acceptance/);
+  const text = fs.readFileSync(path.join(skillDir("build"), "accept.md"), "utf8");
   assert.match(text, /passing project checks.*immediately open the acceptance dialog in the same turn/);
   assert.match(text, /request_user_input_async in Codex or AskUserQuestion in Claude Code/);
   assert.match(text, /Daha sonra deneyeceğim/);

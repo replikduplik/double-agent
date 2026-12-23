@@ -116,7 +116,8 @@ function reply(...answers) {
 test("Codex delivers the Idea dialog and neither choice switches roles or accepts a build", () => {
   const row = "- [ ] [Counts](briefs/counts.md): awaiting user acceptance";
   setBriefs(row);
-  const instructions = say("idea: edit task text");
+  const named = /`([^`]+summary\.md)`/.exec(say("idea: edit task text"))[1];
+  const instructions = fs.readFileSync(named, "utf8");
   assert.match(instructions, /request_user_input_async/);
   const options = ["Brief’i yaz ve commit et", "Sadece brief’i yaz", "Düzenlemeye devam et"];
   assert.ok(instructions.includes(options.map(label => "`" + label + "`").join(", ")));

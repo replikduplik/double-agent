@@ -22,8 +22,10 @@ function saveProgressText() {
   return fs.readFileSync(path.join(__dirname, "..", "skills", "save-progress.md"), "utf8").trim();
 }
 
-function saveChoiceText() {
-  return fs.readFileSync(path.join(__dirname, "..", "skills", "save-choice.md"), "utf8").trim();
+// What a Codex session needs on top of its role, whichever role that is.
+function codexText() {
+  return ["codex-dialogs.md", "save-choice.md"]
+    .map(file => fs.readFileSync(path.join(__dirname, "..", "skills", file), "utf8").trim()).join("\n\n");
 }
 
-module.exports = { roleText, skillDir, saveProgressText, saveChoiceText };
+module.exports = { roleText, skillDir, saveProgressText, codexText };
