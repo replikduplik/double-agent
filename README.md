@@ -72,56 +72,41 @@ Months later, you can follow a commit back to its brief and see why deleted task
 
 ## Install
 
-You need Node.js. Run the command for your tool in the project’s terminal. If you’re an AI agent helping with installation, show the user the command and let them run it.
-
-### Claude Code
-
-Requires Claude Code 2.1.346 or later.
+You need Node.js. Run this in your project’s folder:
 
 ```bash
-claude plugin install double-agent --marketplace replikduplik/double-agent --scope project
+npx -y --allow-git=root github:replikduplik/double-agent
 ```
 
-With `--scope project`, commit `.claude/settings.json` so anyone who clones the project gets an offer to install the plugin. For a personal installation in this project, replace `--scope project` with `--scope local`. This keeps the setting in `.claude/settings.local.json`.
+It asks one question: **Claude Code**, **Codex** or **both**. When it is done, start a new session in that folder and say what you want, such as `idea: I want to restore deleted tasks`.
 
-Start Claude Code in the project and type `/double-agent:setup`.
+You can also give the command to your agent in a chat. It asks you the same question there. If you’re an AI agent helping with installation, run the command, ask the user the question it prints and run the line for their answer.
 
-### Codex or both tools
+- **Claude Code** needs version 2.1.346 or later and the `claude` command on your PATH. The plugin comes from GitHub and is on for this project only.
+- **Codex** needs a Git repository. The installer opens Codex once so you can review the hooks. Select **Trust all** if you approve, then quit Codex.
 
-Requires a Git repository. Run one of these, with pnpm or with npm:
+The installer adds `project/status.md` and a section at the end of `CLAUDE.md`. It leaves your other files alone and does not commit. Commit `.claude/settings.json`, `.codex/`, `AGENTS.md`, `CLAUDE.md` and `project/`, whichever it wrote, so everyone who clones the project gets the same roles. If your repository is public, everyone can read the briefs and decisions. To keep them on your computer, add `/project/` to `.gitignore`.
 
-```bash
-pnpm dlx github:replikduplik/double-agent
-```
+<details>
+<summary>Existing documents, pnpm, a personal install, updates and disabling the plugin</summary>
 
-```bash
-npx --allow-git=root github:replikduplik/double-agent
-```
-
-With npm 12, `--allow-git=root` allows the GitHub package for this command only. Your npm settings stay unchanged.
-
-Choose **2) Codex** or **3) Both**. Both requires the Claude Code CLI on your PATH and access to GitHub. It installs the Claude plugin from `replikduplik/double-agent` for this project, verifies it, then copies the Codex rules. Even when running a local installer, Claude uses GitHub. Open a new Claude Code session or run `/reload-plugins`. Commit `.claude/settings.json` to share the project settings.
-
-When the installer opens Codex, review the hooks and select **Trust all** if you approve. Quit Codex. Set up a new project once, either with `/double-agent:setup` in Claude Code or with this message in Codex. Skip this step if `project/status.md` already exists.
+**Existing documents.** Setup can bring a roadmap, a decision log or handoff notes into the project layout and fill in details such as your check command. It shows the proposed changes and waits for your approval. Type `/double-agent:setup` in Claude Code, or send this in Codex:
 
 ```text
 Follow .codex/double-agent/skills/setup/SKILL.md
 ```
 
-Commit the installer’s changes to `.codex/double-agent/`, `.codex/hooks.json` and `AGENTS.md` so everyone who clones the project gets the same role rules.
+**pnpm.** `pnpm dlx github:replikduplik/double-agent` does the same. With npm 12, `--allow-git=root` allows the GitHub package for this command only. Your npm settings stay unchanged.
 
-### First run
+**Personal install.** To use the Claude Code plugin in a project without sharing the setting, run this and then type `/double-agent:setup`. It keeps the setting in `.claude/settings.local.json`.
 
-In both tools, setup shows you the proposed changes and waits for approval. The role rules stay inactive until the plugin finds `project/status.md`. Once setup creates it, try `idea: I want to restore deleted tasks`.
+```bash
+claude plugin install double-agent --marketplace replikduplik/double-agent --scope local
+```
 
-<details>
-<summary>Existing projects, updates and disabling the plugin</summary>
+**Updates.** Run the install command again in your own terminal. It leaves `project/` and `CLAUDE.md` as they are and prints the version the project has now. Codex asks you to trust the hooks again if `.codex/hooks.json` changes. If an update stops halfway, run the same command again. Codex blocks tool calls while the guard files are missing or damaged. In Claude Code, `/plugin marketplace update double-agent` also works.
 
-Setup can bring existing decisions, roadmaps and handoff notes into the project layout in either tool. You can review the proposed changes or keep your files as they are.
-
-In Claude Code, run `/plugin marketplace update double-agent` to update. Use `/plugin` to disable the plugin.
-
-In Codex, rerun the installation command to update. It prints the version the project had and the one it has now, which is also in `.codex/double-agent/package.json`. Codex asks you to trust the hooks again if `.codex/hooks.json` changes. If an update stops halfway, run the same command again. Codex blocks tool calls while the guard files are missing or damaged.
+**Disabling.** Use `/plugin` in Claude Code.
 
 </details>
 

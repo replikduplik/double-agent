@@ -60,17 +60,19 @@
 <section class="band"><div class="in"><h2>Claude Code, Codex or both</h2><p class="lead">Each tool runs the whole round on its own. With both, they share <code>project/</code>, so you can talk an idea through in one and build it in the other.</p>
 <div class="tools">
 <div><h3>Claude Code</h3><ul><li>A plugin installed in the project, not for your whole account, so its hooks run only there. Commit <code>.claude/settings.json</code> and everyone who clones the project is offered it.</li><li>Buttons above the prompt: <b>Save progress</b> and <b>Switch to idea</b> or <b>build</b>.</li><li>Needs Claude Code 2.1.346 or later.</li></ul></div>
-<div><h3>Codex</h3><ul><li>The installer puts the rules in <code>.codex/</code>. Commit them to share them with your team.</li><li>Switch roles in the same chat with <code>idea:</code> or <code>build:</code>. Use these if a question disappears or a switch is unconfirmed.</li><li>If a brief selection arrives too late to verify, the agent asks you to choose again.</li><li>Needs pnpm and git in the project.</li></ul></div>
+<div><h3>Codex</h3><ul><li>The installer puts the rules in <code>.codex/</code>. Commit them to share them with your team.</li><li>Switch roles in the same chat with <code>idea:</code> or <code>build:</code>. Use these if a question disappears or a switch is unconfirmed.</li><li>If a brief selection arrives too late to verify, the agent asks you to choose again.</li><li>Needs git in the project.</li></ul></div>
 </div></div></section>
 
-<section id="install" class="band start"><div class="in two"><div><h2>Try it in a project</h2><p class="lead">Setup looks at your project, shows what it would write and waits for your yes. Role rules stay inactive until the plugin finds <code>project/status.md</code>.</p>
+<section id="install" class="band start"><div class="in two"><div><h2>Try it in a project</h2><p class="lead">One command, one question: Claude Code, Codex or both. The installer adds <code>project/status.md</code> and a section in <code>CLAUDE.md</code>, and the project is ready.</p>
 <p class="note">Early draft. Requires Node.js. The write checks can miss changes made by scripts. Don’t rely on them as a security boundary.</p>
 <details><summary>Installation details</summary>
-<p><b>Claude Code</b> · For a personal installation in this project, replace <code>--scope project</code> with <code>--scope local</code>. To update, run <code>/plugin marketplace update double-agent</code>.</p>
-<p><b>Both</b> · Choose Both in the Codex installer. With the Claude Code CLI available, it installs the Claude plugin from GitHub for this project and copies the Codex rules. Open a new Claude session and review the Codex hooks. Run setup once in either tool.</p>
-<p><b>Codex</b> · Commit the changes to <code>.codex/double-agent/</code>, <code>.codex/hooks.json</code> and <code>AGENTS.md</code>. Rerun the installer to update. Review the hooks again if <code>.codex/hooks.json</code> changes.</p>
+<p><b>Claude Code</b> · The plugin comes from GitHub and is on for this project only. Needs the <code>claude</code> command on your PATH.</p>
+<p><b>Codex</b> · The installer opens Codex once so you can review the hooks. Select <b>Trust all</b> if you approve, then quit Codex.</p>
+<p><b>In a chat</b> · Give the command to your agent. It asks you the same question before it installs anything.</p>
+<p><b>Existing documents</b> · Setup can bring a roadmap or a decision log along, after your approval. Type <code>/double-agent:setup</code> in Claude Code, or send <code>Follow .codex/double-agent/skills/setup/SKILL.md</code> in Codex.</p>
+<p><b>Share and update</b> · Commit the new files so everyone who clones the project gets the same roles. Run the command again to update. The <a href="https://github.com/replikduplik/double-agent#install">README</a> covers pnpm and a personal install.</p>
 </details></div>
-<div><div class="sw" role="group" aria-label="Show the steps for"><button id="tc" aria-pressed="true">Claude Code</button><button id="tx" aria-pressed="false">Codex</button></div><div class="cmd" id="cmd" aria-live="polite"></div></div></div></section>
+<div><div class="cmd" id="cmd"></div></div></div></section>
 <footer class="in"><a href="https://github.com/replikduplik/double-agent">github.com/replikduplik/double-agent</a> · MIT licence<p class="personal">A personal project. Ideas and bug reports are welcome. There’s no support or release schedule.</p></footer>
 
 <script>{
@@ -170,12 +172,8 @@ const P=[['project/status.md','Where the project stands today and what is open. 
 const who=r=>{$('who').className='band '+(r?'b':'i');$('wi').setAttribute('aria-pressed',!r);$('wb').setAttribute('aria-pressed',!!r);
  $('perm').innerHTML=P.map(p=>`<div class="${p[2+r]?'':'no'}"><code>${p[0]}</code><b>${p[2+r]?'writes':'reads only'}</b><span>${p[1]}</span></div>`).join('')};
 $('wi').onclick=()=>who(0);$('wb').onclick=()=>who(1);
-const CS=[[['Install the plugin for this project, in its terminal','claude plugin install double-agent --marketplace replikduplik/double-agent --scope project'],['Start Claude Code there and set up the project, once','/double-agent:setup'],['Say what you want','Deleted to-dos should be recoverable']],
- [['Run in your project’s terminal and choose Codex or Both. Without pnpm: npx --allow-git=root github:replikduplik/double-agent','pnpm dlx github:replikduplik/double-agent'],['In the terminal, review the hooks and select Trust all if you approve. Quit Codex, then send this in a Codex chat','Follow .codex/double-agent/skills/setup/SKILL.md'],['Say what you want','idea: deleted to-dos should be recoverable']]];
-let C=CS[0];
-const tool=t=>{C=CS[t];$('tc').setAttribute('aria-pressed',!t);$('tx').setAttribute('aria-pressed',!!t);
- $('cmd').innerHTML=C.map((c,i)=>`<div><h3>${c[0]}</h3><div class="row"><pre>${esc(c[1])}</pre><button class="copy" id="copy${i}" data-i="${i}">Copy</button></div></div>`).join('')};
-$('tc').onclick=()=>tool(0);$('tx').onclick=()=>tool(1);tool(0);
+const C=[['Run this in your project’s folder and answer one question','npx -y --allow-git=root github:replikduplik/double-agent'],['Start a new session there and say what you want','idea: deleted to-dos should be recoverable']];
+$('cmd').innerHTML=C.map((c,i)=>`<div><h3>${c[0]}</h3><div class="row"><pre>${esc(c[1])}</pre><button class="copy" id="copy${i}" data-i="${i}">Copy</button></div></div>`).join('');
 $('cmd').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;try{await navigator.clipboard.writeText(C[b.dataset.i][1]);b.textContent='Copied'}catch{b.textContent='Select the text'}setTimeout(()=>b.textContent='Copy',1600)});
 show(at);who(0);
 }</script></body></html>

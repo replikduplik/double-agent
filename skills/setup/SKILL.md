@@ -1,84 +1,41 @@
 ---
 name: setup
-description: Set up the double-agent layout in this project.
+description: Fill in this project's details for double-agent, or bring its old documents along.
 disable-model-invocation: true
 ---
 
-Set up double-agent in the folder this session was started in, for Claude Code, Codex or both. Without old documents to bring along you write at most three files: `project/status.md`, `CLAUDE.md` and, only if the user wants it, `.gitignore`. The files for Codex are written by the plugin's `install.js`, which the user runs. Talk to the user in their language.
+The installer has already written `project/status.md` and a section in `CLAUDE.md`, and the roles work without this setup. Here you fill in what the installer left open and, if the user wants it, bring old documents along, in the folder this session was started in. Talk to the user in their language.
 
-The installer command is `node "<plugin>/install.js"`, where the plugin folder is two levels above this file. If that folder has no `install.js`, as in the project's copy under `.codex/double-agent/`, the command is `pnpm dlx github:replikduplik/double-agent`, or `npx --allow-git=root github:replikduplik/double-agent` if the user has npm but not pnpm.
+Without old documents you write at most three files: `project/status.md`, `CLAUDE.md` and, only if the user wants it, `.gitignore`. All three belong to the build agent. If this session is in the idea role, ask the user to send `build:` first.
 
 For every choice dialog, use the question tool first: AskUserQuestion in Claude Code, request_user_input_async in Codex. Ask one short question with concise options and exact labels. If the tool is unavailable or fails to open, ask in chat. On skip or cancellation, stop the pending action without asking again. Silence and defaults grant nothing. In Codex, also follow `codex-dialogs.md` in the folder above this skill.
 
 ## 1. Look first, write nothing
-- If `project/status.md` already exists, the project is set up. If the user wants to add Codex, update its copy or install both tools, do only "Run the installer" in step 3. Otherwise say so and stop.
-- If `.codex/double-agent/` exists, the user has already run the installer and chose Codex; skip "Run the installer".
-- If there is already a `project/` folder (in any letter case) used for something else, say that double-agent needs that name and stop.
-- Run `node --version`. Every hook needs Node; if it is missing, say so and stop. For Claude Code also run `claude --version`: it needs 2.1.346 or later. If the version is too old, say so and stop; if you cannot tell the version, mention it and go on.
+- If `project/status.md` describes the project or lists any work, setup is done: say so and stop. As the installer writes it, it says "Not described yet" and lists nothing.
+- If `project/status.md` is missing, the plugin was installed without the installer. Go on, and in step 3 write `status-template.md` and `claude-template.md`, both beside this file, with the details filled in. If there is already a `project/` folder (in any letter case) used for something else, say that double-agent needs that name and stop. Run `node --version`: every hook needs Node, so stop if it is missing.
+- If the user wants to add Codex or Claude Code or update the Codex copy, give them this command for their own terminal, in this folder: `npx -y --allow-git=root github:replikduplik/double-agent`. Do not run it for them.
 - Read what is there: `CLAUDE.md`, the README, the package or build file, whether this is a git repository and which files it ignores.
 - If there are other documents that hold decisions, plans, open work or knowledge, such as a roadmap, a decision log or a handoff note, follow "Bring old documents along" at the end as well.
 
 ## 2. Propose everything in one message
 Fill in as much as you can from what you found, mark what you assumed, and ask only for what is missing:
-- **What the project is**, in one or two sentences.
-- **Language** for the files under `project/` and `docs/`. Propose the language the user writes in.
-- **Check command**, such as `npm test`. If there is none yet, say so; do not invent one.
-- **Fixed rules** the agents must always follow, such as "no personal data in the repository". Leave out what `CLAUDE.md` already says. Having none is fine.
-- **Technical foundation**, if there is code already: the lasting technical choices, with a reason only where you found one, and the rules that code must not break. Take them from the code and the documents, only what exists now, in 15 lines at most. If `CLAUDE.md` or another document already describes how the project is built, leave the whole section out, even if that document misses something: two places drift apart. If `CLAUDE.md` does not mention that document, add one line to the list above instead: "Read `<document>` before changing the structure." In an empty project leave the section out; the build agent adds it with the first choice.
+- **What the project is**, in one or two sentences, in place of the "Not described yet" line in `project/status.md`.
+- **Language** for the files under `project/` and `docs/`. Propose the language the user writes in, and name it in the "are written in" line of the section.
+- **Check command**, such as `npm test`, in a last line of the section's list that starts with "Checks:". If there is none yet, say so; do not invent one.
+- **Fixed rules** the agents must always follow, such as "no personal data in the repository", under `### Fixed rules` at the end of the section. Leave out what `CLAUDE.md` already says. Having none is fine.
+- **Technical foundation**, if there is code already: the lasting technical choices, with a reason only where you found one, and the rules that code must not break, under `### Technical foundation` in the section. Take them from the code and the documents, only what exists now, in 15 lines at most. If `CLAUDE.md` or another document already describes how the project is built, leave this out, even if that document misses something: two places drift apart. If `CLAUDE.md` does not mention that document, add one line to the section's list instead: "Read `<document>` before changing the structure." In an empty project leave it out; the build agent adds it with the first choice.
 - **Should `project/` be in git?** Recommend yes. If the repository is or may become public, point out that everyone could then read the briefs and decisions. If it stays out, decisions have no history, other clones and worktrees do not get the folder, and nobody is warned when `status.md` goes stale.
-
-Say that the user picks the tools (Claude Code, Codex or both) themselves in the installer after their yes; do not pick or propose them. Each tool alone runs the whole round. With both, they share `project/`, so a brief written in one can be built in the other.
 
 Show the exact text you would write, then ask whether to write it. Stop there and wait. If the folder is not a git repository, mention that commits carry part of the workflow, but do not run `git init` unless the user asks.
 
-`project/status.md`, with the headings in English as they are here and the rest in the chosen language:
-
-```markdown
-# Status
-
-<what the project is and where it stands, one or two sentences>
-
-## Open briefs
-None.
-
-## Open questions
-None.
-```
-
-The section for `CLAUDE.md`, leaving out lines that do not apply:
-
-```markdown
-## How this project is run
-This project uses double-agent: the idea agent decides what to build, the build agent builds it. Start a message with `idea:` or `build:` to switch; a new session starts as the build agent, unless unfinished work was saved as the idea agent.
-
-- Read `project/status.md` first. It says where the project stands and lists open briefs and questions.
-- `project/` belongs to the idea agent: `briefs/` (what to build), `decisions/` (lasting product choices and their reasons), `wiki/` (how the product works today, one page per topic). The build agent only updates `project/status.md` and the wiki.
-- Everything else belongs to the build agent, including `docs/plans/`, `docs/questions/` and `docs/reports/`.
-- Files under `project/` and `docs/` are written in <language>; file names are in English.
-- Checks: `<command>`
-
-### Technical foundation
-- <choice, and why>
-- <rule that code must not break>
-
-### Fixed rules
-- <rule>
-```
-
 ## 3. Write, after the user says yes
-- If `CLAUDE.md` exists, add the section at the end and change nothing else in it, except the lines the user agreed to when old documents move. If something in it contradicts the section, show the conflict in step 2 and let the user decide.
+- Change only the section "How this project is run" in `CLAUDE.md`, and the lines the user agreed to when old documents move. If something else in it contradicts the section, show the conflict in step 2 and let the user decide.
+- Keep the headings of `project/status.md` in English as they are; the rest is in the chosen language.
 - If `project/` stays out of git, add `/project/` to `.gitignore`.
-- **Run the installer** first, before `project/status.md`. It asks the user which tools they use. Both installs the Claude plugin from GitHub at project scope, then runs the Codex installation. Run the shared setup only once. For Codex the installer copies the rules into `.codex/double-agent/`, writes `.codex/hooks.json` and the line in `AGENTS.md`, names files that `.gitignore` leaves out and opens Codex so the user can trust the hooks. Open a terminal that the user sees and types in, in this folder, and run the installer command there. If you cannot open one, give the user the command to run in their own terminal, in this folder. Never answer its questions, run it in your own shell or write its files yourself: it refuses to run without a terminal, and the user must make the choice. Wait until they say it has finished, then check whether `.codex/double-agent/` exists, so you know whether they picked Codex.
 - Stay on the current branch; a new branch is only for moving old documents. Do not create empty folders; they appear with their first file. Do not commit unless the user asks.
 
 ## 4. Finish
-Tell the user which files you wrote and that they can go on right here: a message that starts with `idea:`, followed by the first thing they want to build. From now on every new session also announces open briefs and questions.
-
-For Codex, add: a new Codex session starts as the build agent once the user has trusted the hooks; if they skipped that in the installer, starting `codex` in a terminal in this folder shows the trust screen again. In Codex the roles switch with `idea:` and `build:` at the start of a message; there is no row of buttons. To pause unfinished work, ask to save progress and confirm, or send `save:` by itself. Wait for the note before starting a new session. Files that the installer named as ignored by `.gitignore` are added with `git add -f` when the user commits.
-
-To update the Codex copy later, the user runs the installer again: the guard does not let an agent change its own files.
-
-If they send an `idea:` message before they have approved the files, the roles do not work yet. Say so, ask for the approval again and keep their message for afterwards.
+Tell the user which files you changed and that they can go on right here: a message that starts with `idea:`, followed by the first thing they want to build.
 
 ## Bring old documents along
 
@@ -87,7 +44,7 @@ For a project that already has documents with decisions, plans, open work or kno
 ### Stop first if
 - **Other people work on the project** (several recent commit authors, a team workflow document): the layout changes how everyone works. Say so and ask whether the team agreed.
 - **The decisions live outside the repository**, such as in a notes vault that `CLAUDE.md` calls the source: two sources would compete. Ask which one counts from now on.
-- **There are uncommitted changes to tracked files**: ask the user to finish or commit them first.
+- **There are uncommitted changes to tracked files**, apart from what the installer wrote: ask the user to finish or commit them first.
 
 ### Read
 List every document: Markdown and text files, tracked or not, without dependencies, build output and other worktrees. Read the current ones completely: instructions, architecture, decisions, roadmap, handoff notes, ideas, READMEs of the parts. Of finished plans, specs and session reports read only the title and the result, and say that you did. Then compare what the documents claim with the code: named parts, libraries, settings, and whether "open" work is already done. Find out who refers to the documents: search the code, scripts and other documents for their file names and for decision numbers such as `ADR-012`.
@@ -118,20 +75,23 @@ An old document is removed only when everything in it that still matters has a n
 Do not guess. If a reason is missing, write that it was not recorded. If a document and the code disagree, or it is unclear whether something is still open, ask.
 
 ### Show the plan and wait
-Write nothing yet. Together with the setup proposal, show:
+Write nothing yet. Together with the proposal of step 2, show:
 - a table: each document, what goes where, and whether it stays or is removed;
 - the wiki pages and the briefs you would write, by title, with one line each;
 - the lines of `CLAUDE.md` that change, before and after;
 - your questions, with a proposal for each;
 - what you only skimmed.
 
-Offer the small version too: only `status.md` and the `CLAUDE.md` section, with the old documents left as they are.
+Offer the small version too: only the details of step 2, with the old documents left as they are.
+
+Say that the write checks of the roles are off while the documents move, because one session writes decisions, briefs and code comments here, and that they are back once `project/status.md` is written at the end.
 
 ### Move, after the user says yes
 - Work on a new branch. Leave everything uncommitted until the user has looked at it.
+- Delete the installer's `project/status.md` first, in a command of its own, but only while it still says "Not described yet" and lists nothing. Until you write it again, the guard is off and you may write all of `project/`.
 - Move text with commands where you can, such as splitting the decisions file with a script, instead of typing it again. Change only what the new place needs: the title form and relative links.
 - Correct every reference to a file you removed, also in code comments and scripts. Change nothing else in the code.
-- Write `project/status.md` last: once it exists, the guard is active and a build session can no longer write decisions and briefs.
+- Write `project/status.md` last: it turns the guard on again. Do this even if you have to stop halfway, and say what is left.
 
 ### Check and report
 - Every decision of the old file exists in the new place: compare the count, and the text apart from titles and links.

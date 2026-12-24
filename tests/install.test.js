@@ -1,11 +1,13 @@
-// install.js: the Codex copy, the merged hooks, the AGENTS.md line, and the refusal outside a terminal.
+// install.js: the one question, the Claude plugin, the Codex copy, the merged hooks and the project's first files.
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { beforeEach, test } = require("node:test");
-const { AGENTS_LINE, installBoth, installCodex, mergeHooks, withAgentsLine } = require("../install.js");
+const { AGENTS_LINE, checkLayout, installBoth, installClaude, installCodex, mergeHooks, withAgentsLine, writeLayout } = require("../install.js");
+const { sessionContext } = require("../core/session-context.js");
+const { openItems } = require("../core/status.js");
 
 const installer = path.join(__dirname, "..", "install.js");
 let root;
@@ -101,37 +103,130 @@ test("files that .gitignore leaves out are named", () => {
   assert.ok(ignored.every((f) => f.includes(path.join("skills", "build"))), ignored.join(", "));
 });
 
-test("outside a terminal it installs nothing and asks the user to run it", () => {
-  const r = spawnSync("node", [installer], { cwd: root, input: "2\n", encoding: "utf8" });
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /your own terminal/);
-  assert.ok(!fs.existsSync(path.join(root, ".codex")));
+const install = (args = [], env = {}) =>
+  spawnSync(process.execPath, [installer, ...args], { cwd: root, input: "2\n", encoding: "utf8", env: { ...process.env, ...env } });
+
+test("in a chat it installs nothing until the user has named the tools", () => {
+  for (const args of [[], ["everything"]]) {
+    const r = install(args);
+    assert.equal(r.status, 1);
+    assert.deepEqual(fs.readdirSync(root), [".git"]);
+  }
+  const { stderr } = install();
+  assert.match(stderr, /Ask the user which tools.*Do not choose for them/);
+  for (const tool of ["claude", "codex", "both"]) assert.ok(stderr.includes(`install.js" ${tool}\n`), tool);
 });
 
-test("the packaged installer prints a usable retry command for npm and pnpm", () => {
+test("one run with the user's answer leaves a Codex project ready to use", () => {
+  const r = install(["codex"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /only after you trust them[\s\S]*After that, start a new Codex session[\s\S]*idea: I want to restore deleted tasks/);
+  assert.ok(!fs.existsSync(path.join(root, ".claude")));
+  const store = { dropOldFiles() {}, readRole: () => "build", takeSavedRole() {}, writeRole() {} };
+  const { context, notices } = sessionContext({ root, source: "startup", sessionId: "s1", store });
+  assert.match(context[0], /build agent/);
+  assert.deepEqual(notices, []);
+  assert.equal(verdict(installedGuard("printf x > project/briefs/x.md")), "deny");
+});
+
+test("in a chat an agent cannot update the Codex rules", () => {
+  installCodex(root);
+  const marker = path.join(root, ".codex/double-agent/core/installed-before.js");
+  fs.writeFileSync(marker, "");
+  for (const tool of ["codex", "both"]) {
+    const r = install([tool]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /only the user updates them/);
+  }
+  assert.ok(fs.existsSync(marker));
+});
+
+test("one run installs the Claude plugin, also without git", { skip: process.platform === "win32" }, () => {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "double-agent-bin-"));
+  fs.writeFileSync(path.join(bin, "claude"), `#!/bin/sh
+case "$*" in
+  --version) echo "2.1.358 (Claude Code)" ;;
+  "plugin marketplace list --json") echo "[]" ;;
+  "plugin list --json") echo '[{"id":"double-agent@double-agent","version":"0.1.2","scope":"project","projectPath":"${root}","enabled":true}]' ;;
+  *) echo '{"outcome":"ok"}' ;;
+esac
+`, { mode: 0o755 });
+  fs.rmSync(path.join(root, ".git"), { recursive: true });
+  const env = { PATH: bin + path.delimiter + process.env.PATH };
+  const r = install(["claude"], env);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /double-agent 0\.1\.2 is on for this project/);
+  assert.deepEqual(fs.readdirSync(root).sort(), ["CLAUDE.md", "project"]);
+  assert.match(install(["both"], env).stderr, /git init/);
+  // A second run only updates the plugin.
+  fs.writeFileSync(path.join(root, "CLAUDE.md"), "mine");
+  assert.equal(install(["claude"], env).status, 0);
+  assert.equal(read("CLAUDE.md"), "mine");
+});
+
+test("the home folder is not a project", () => {
+  const r = install(["codex"], { HOME: root, USERPROFILE: root });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /home folder/);
+  assert.deepEqual(fs.readdirSync(root), [".git"]);
+});
+
+test("the project's first files hold an empty status page and the rules, below the project's own", () => {
+  fs.writeFileSync(path.join(root, "CLAUDE.md"), "# Rules\r\nUse tabs.\r\n");
+  assert.deepEqual(writeLayout(root), ["CLAUDE.md", path.join("project", "status.md")]);
+  const rules = read("CLAUDE.md");
+  assert.ok(rules.startsWith("# Rules\r\nUse tabs.\r\n\r\n## How this project is run\r\n"));
+  assert.doesNotMatch(rules, /[^\r]\n/);
+  assert.deepEqual(openItems(read("project/status.md")), []);
+  assert.match(read("project/status.md"), /^## Open briefs\nNone\.$/m);
+
+  // A project that is set up keeps its files.
+  fs.writeFileSync(path.join(root, "project/status.md"), "# Mine\n");
+  assert.deepEqual(writeLayout(root), []);
+  assert.equal(read("project/status.md"), "# Mine\n");
+  // Rules that are there already are not added twice.
+  fs.rmSync(path.join(root, "project/status.md"));
+  assert.deepEqual(writeLayout(root), [path.join("project", "status.md")]);
+  assert.equal(read("CLAUDE.md"), rules);
+});
+
+test("a project/ folder with another use stops the install before anything is written", () => {
+  fs.mkdirSync(path.join(root, "project"));
+  assert.doesNotThrow(() => checkLayout(root), "an empty folder");
+  fs.mkdirSync(path.join(root, "project/briefs"));
+  assert.doesNotThrow(() => checkLayout(root), "a clone without the status page");
+  fs.writeFileSync(path.join(root, "project/build.sbt"), "");
+  const r = install(["codex"]);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /project\/ for something else/);
+  assert.deepEqual(fs.readdirSync(root).sort(), [".git", "project"]);
+});
+
+test("the packaged installer prints usable commands for npm and pnpm", () => {
   const copy = path.join(root, "node_modules", "double-agent", "install.js");
   fs.mkdirSync(path.dirname(copy), { recursive: true });
   fs.copyFileSync(installer, copy);
   for (const [agent, command] of [
-    ["npm/12.0.1", "npx --allow-git=root"],
+    ["npm/12.0.1", "npx -y --allow-git=root"],
     ["pnpm/10.0.0", "pnpm dlx"],
   ]) {
     const result = spawnSync(process.execPath, [copy], {
       cwd: root, input: "", encoding: "utf8", env: { ...process.env, npm_config_user_agent: agent },
     });
     assert.equal(result.status, 1);
-    assert.equal(result.stderr.trim().split("\n").at(-1).trim(), command + " github:replikduplik/double-agent");
+    assert.equal(result.stderr.trim().split("\n").at(-1).trim(), command + " github:replikduplik/double-agent both");
     assert.ok(!fs.existsSync(path.join(root, ".codex")));
   }
 });
 
 // Exercise the installer without changing the developer's Claude profile or fetching a marketplace.
-function fakeClaude({ existing, stale, active = true, failAt } = {}) {
+function fakeClaude({ existing, stale, active = true, failAt, claude = "2.1.346 (Claude Code)" } = {}) {
   const calls = [];
   const id = "double-agent@double-agent";
   const run = (cmd, args, options) => {
     assert.equal(cmd, "claude");
     assert.equal(options.cwd, root);
+    if (args[0] === "--version") return { status: 0, stdout: claude + "\n", stderr: "" };
     assert.equal(args.at(-1), "--json");
     const action = args.slice(1, -1).join(" ");
     calls.push(action);
@@ -181,6 +276,17 @@ test("Both stops before Codex when Claude is missing, fails or is enabled only e
   assert.throws(() => installBoth(root, fakeClaude({ active: false }).run), /Could not verify/);
   assert.equal(fs.existsSync(path.join(root, ".codex")), false);
   assert.equal(fs.existsSync(path.join(root, "AGENTS.md")), false);
+});
+
+test("a Claude Code that is too old is named before the plugin is installed", () => {
+  for (const old of ["2.1.345 (Claude Code)", "2.0.999", "1.9.400"]) {
+    const { calls, run } = fakeClaude({ claude: old });
+    assert.throws(() => installClaude(root, run), /too old.*2\.1\.346 or later/);
+    assert.deepEqual(calls, []);
+  }
+  for (const good of ["2.1.346", "2.2.0 (Claude Code)", "3.0.1", "unreadable"]) {
+    assert.equal(installClaude(root, fakeClaude({ claude: good }).run), "0.1.2", good);
+  }
 });
 
 test("Both refuses a conflicting marketplace and leaves the existing Codex copy intact", () => {

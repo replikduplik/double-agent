@@ -1,21 +1,27 @@
 #!/usr/bin/env node
-// Installs double-agent into the project in the current folder, for Claude Code, Codex or both.
-// The user runs it in their own terminal: it asks which tools, so an agent cannot pick for them,
-// and it updates the Codex copy, which the guard does not let an agent change.
-// Usage, in the project: pnpm dlx github:replikduplik/double-agent, npx --allow-git=root github:replikduplik/double-agent
-// or node /path/to/double-agent/install.js
+// Installs double-agent into the project in the current folder and leaves it ready to use.
+// It asks one thing: Claude Code, Codex or both. In a chat, where it cannot ask, it tells the agent
+// to ask the user and to run it again with the answer. Only the user's own terminal updates the
+// Codex copy, which the guard does not let an agent change.
+// Usage, in the project: npx -y --allow-git=root github:replikduplik/double-agent [claude|codex|both],
+// the same with pnpm dlx, or node /path/to/double-agent/install.js
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const readline = require("node:readline/promises");
 
 const PLUGIN_DIR = __dirname;
 // Named the way it was started, so "run this again" can be copied as it is.
-const DLX = `${(process.env.npm_config_user_agent ?? "").startsWith("npm/") ? "npx --allow-git=root" : "pnpm dlx"} github:replikduplik/double-agent`;
+const DLX = `${(process.env.npm_config_user_agent ?? "").startsWith("npm/") ? "npx -y --allow-git=root" : "pnpm dlx"} github:replikduplik/double-agent`;
 // Run through pnpm dlx or npx, this file sits in a package cache that is deleted later.
 const FROM_PACKAGE = PLUGIN_DIR.split(path.sep).includes("node_modules");
 const SELF = FROM_PACKAGE ? DLX : `node "${path.join(PLUGIN_DIR, "install.js")}"`;
 const COPY = ["core", "codex", "skills"];
+const TOOLS = { 1: "claude", 2: "codex", 3: "both" };
+const MIN_CLAUDE = [2, 1, 346];
+// What project/ may hold when status.md is missing; anything else means the folder has another use.
+const LAYOUT = ["briefs", "decisions", "wiki", "ideas.md", ".DS_Store"];
 // Also embedded in JSON as part of a shell command, so always use forward slashes.
 const TARGET = ".codex/double-agent";
 const CLAUDE_REPO = "replikduplik/double-agent";
@@ -179,7 +185,7 @@ function listFiles(dir) {
 function ignoredFiles(root, files) {
   const input = files.map((file) => file.split(path.sep).join("/")).join("\0") + "\0";
   const r = spawnSync("git", ["check-ignore", "--stdin", "-z"], { cwd: root, input, encoding: "utf8" });
-  return r.stdout.split("\0").filter(Boolean).map((file) => path.normalize(file));
+  return (r.stdout ?? "").split("\0").filter(Boolean).map((file) => path.normalize(file));
 }
 
 function findCodex() {
@@ -209,7 +215,18 @@ function claudePlugin(root, args, run) {
   return data;
 }
 
+// An unreadable version is no reason to stop: the plugin commands report their own errors.
+function checkClaudeVersion(root, run) {
+  const found = /^(\d+)\.(\d+)\.(\d+)/.exec(run("claude", ["--version"], { cwd: root, encoding: "utf8" }).stdout ?? "");
+  if (!found) return;
+  const at = MIN_CLAUDE.findIndex((part, i) => Number(found[i + 1]) !== part);
+  if (at >= 0 && Number(found[at + 1]) < MIN_CLAUDE[at]) {
+    throw new Error(`Claude Code ${found[0]} is too old. Run \`claude update\`, then run this again: it needs ${MIN_CLAUDE.join(".")} or later.`);
+  }
+}
+
 function installClaude(root, run = spawnSync) {
+  checkClaudeVersion(root, run);
   const plugin = (...args) => claudePlugin(root, args, run);
   const existing = plugin("marketplace", "list").find(m => m.name === "double-agent");
   if (existing && (existing.source !== "github" || existing.repo !== CLAUDE_REPO)) {
@@ -246,85 +263,126 @@ function installBoth(root, run = spawnSync) {
   }
 }
 
+// Stops before anything is installed when project/ is taken.
+function checkLayout(root) {
+  if (fs.existsSync(path.join(root, "project", "status.md"))) return;
+  const name = fs.readdirSync(root).find((entry) => entry.toLowerCase() === "project");
+  if (!name) return;
+  const folder = path.join(root, name);
+  const own = name === "project" && fs.statSync(folder).isDirectory() && fs.readdirSync(folder).every((entry) => LAYOUT.includes(entry));
+  if (!own) throw new Error(`This project already has ${name}/ for something else, and double-agent keeps its own files in project/. Nothing installed.`);
+}
+
+// Writes the section in CLAUDE.md and project/status.md. status.md comes last: the roles start with it.
+// A project that has it is set up, and its files are left alone.
+function writeLayout(root, pluginDir = PLUGIN_DIR) {
+  const statusFile = path.join(root, "project", "status.md");
+  if (fs.existsSync(statusFile)) return [];
+  const template = (name) => fs.readFileSync(path.join(pluginDir, "skills", "setup", name), "utf8").replaceAll("\r\n", "\n");
+  const status = template("status-template.md");
+  const claudeFile = path.join(root, "CLAUDE.md");
+  const newClaude = withClaudeSection(readOrNull(claudeFile), template("claude-template.md"));
+  if (newClaude !== null) fs.writeFileSync(claudeFile, newClaude);
+  fs.mkdirSync(path.dirname(statusFile), { recursive: true });
+  fs.writeFileSync(statusFile, status);
+  return [...(newClaude === null ? [] : ["CLAUDE.md"]), path.join("project", "status.md")];
+}
+
+// The section goes at the end, below the project's own rules; null when it is there already.
+function withClaudeSection(text, section) {
+  if (!text?.trim()) return section;
+  if (text.includes("This project uses double-agent")) return null;
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  return text.trimEnd() + eol + eol + section.replaceAll("\n", eol);
+}
+
 async function main() {
-  if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    console.error("Run this in your own terminal, in your project: it asks which tools to install.\n");
-    console.error(`  ${SELF}`);
-    process.exit(1);
+  const asked = process.argv[2];
+  if (asked && !Object.values(TOOLS).includes(asked)) return fail(`"${asked}" is not a choice. Use claude, codex or both.`);
+  const inTerminal = !!process.stdin.isTTY && !!process.stdout.isTTY;
+  const repository = gitRoot(process.cwd());
+  const root = repository ?? fs.realpathSync(process.cwd());
+  if (root === fs.realpathSync(os.homedir())) return fail("This is your home folder. Open the terminal in your project's folder and run this again.");
+  if (root === fs.realpathSync(PLUGIN_DIR)) return fail("This is the double-agent repository itself. Run it in your project.");
+  if (!asked && !inTerminal) {
+    return fail(`Nothing installed yet. Ask the user which tools they use in this project: Claude Code, Codex or both. Do not choose for them. Then run the line for their answer:\n\n${Object.values(TOOLS).map((tool) => `  ${SELF} ${tool}`).join("\n")}`);
   }
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+
+  const rl = inTerminal ? readline.createInterface({ input: process.stdin, output: process.stdout }) : null;
   try {
-    const root = gitRoot(process.cwd());
-    if (!root) return fail("This folder is not in a git repository. Codex finds the hooks through git; run `git init` first.");
-    if (root === fs.realpathSync(PLUGIN_DIR)) return fail("This is the double-agent repository itself. Run it in your project.");
     console.log(`Project: ${root}\n`);
+    const tool = asked ?? TOOLS[(await rl.question("Which tools do you use here?\n  1) Claude Code\n  2) Codex\n  3) Both\nChoose 1, 2 or 3: ")).trim()];
+    if (!tool) return fail("Nothing installed.");
+    const withClaude = tool !== "codex";
+    const withCodex = tool !== "claude";
+    if (withCodex && !repository) return fail("This folder is not in a git repository. Codex finds the hooks through git; run `git init` first.");
+    if (withCodex && !inTerminal && fs.existsSync(path.join(root, TARGET))) {
+      return fail(`This project already has the Codex rules, and only the user updates them. Ask them to run this in their own terminal, in this folder:\n\n  ${SELF}`);
+    }
 
-    const choice = (await rl.question("Which tools do you use here?\n  1) Claude Code\n  2) Codex\n  3) Both (install Claude Code plugin from GitHub for this project and copy Codex rules)\nChoose 1, 2 or 3: ")).trim();
-    if (!["1", "2", "3"].includes(choice)) return fail("Nothing installed.");
-    console.log();
-
-    if (choice !== "1") {
-      let result;
-      try {
-        if (choice === "3") console.log("Installing the Claude Code plugin for this project from GitHub...");
-        result = choice === "3" ? installBoth(root) : installCodex(root);
-      } catch (err) {
-        return fail(err.message);
-      }
-      if (choice === "3") {
-        console.log(`Claude Code: double-agent ${result.version} enabled in .claude/settings.json. Start a new session or run /reload-plugins.`);
-      }
-      const { written, ignored, hooksChanged, previousVersion, codexVersion } = result;
-      console.log(`Codex: copied the rules to ${TARGET}/, wrote .codex/hooks.json and AGENTS.md (${written.length} files).`);
-      const from = previousVersion === null || previousVersion === codexVersion ? ""
-        : previousVersion === "unknown" ? " Replaced an older copy without a recorded version." : ` It was ${previousVersion}.`;
-      console.log(`Codex: the project now has double-agent ${codexVersion}.${from}`);
-      if (ignored.length > 0) {
-        console.log("\n.gitignore leaves out these files, which everyone who clones the project needs:");
-        for (const f of ignored) console.log(`  ${f}`);
-        console.log("Add them with `git add -f` when you commit.");
-      }
-      if (hooksChanged) await trust(rl, root);
-      else console.log("The hooks did not change, so Codex will not ask to trust them again.");
+    let result;
+    let layout;
+    try {
+      checkLayout(root);
+      if (withClaude) console.log("\nInstalling the Claude Code plugin for this project from GitHub...");
+      result = tool === "both" ? installBoth(root) : withCodex ? installCodex(root) : { version: installClaude(root) };
+      layout = writeLayout(root);
+    } catch (err) {
+      return fail(err.message);
     }
-    // An update of a project that is set up needs no setup chat.
-    const setUp = fs.existsSync(path.join(root, "project", "status.md"));
-    if (choice === "1") {
-      console.log(`\nClaude Code: ${FROM_PACKAGE ? "install the plugin for this project" : "start it in this folder with the plugin"}${setUp ? "" : ", then write /double-agent:setup in Claude Code"}:\n`);
-      if (FROM_PACKAGE) console.log("  claude plugin install double-agent --marketplace replikduplik/double-agent --scope project\n\n  Install it in the project, not for your whole account: a global install runs its hooks in every project.");
-      else console.log(`  claude --plugin-dir "${PLUGIN_DIR}"`);
-    }
-    if (setUp) {
-      console.log("\nProject layout already exists. Skip the setup chat.");
-      return;
-    }
-    if (choice === "3") console.log("\nSet up the shared project once. Use /double-agent:setup in Claude Code or the Codex message below.");
-    if (choice !== "1") {
-      console.log("\nCodex: in this folder, write in a chat:\n");
-      console.log(`  Follow ${path.join(TARGET, "skills", "setup", "SKILL.md")}`);
-    }
-    console.log("\nIf setup is already waiting in a chat, just say it is done there. Setup goes on with project/status.md and CLAUDE.md.");
+    report(root, result, layout);
+    const ready = !result.hooksChanged || await trust(rl, root);
+    if (withCodex && !result.hooksChanged) console.log("\nThe hooks did not change, so Codex will not ask to trust them again.");
+    if (layout.length > 0) nextStep(withClaude, withCodex, ready);
+    else if (withClaude) console.log("\nStart a new Claude Code session or run /reload-plugins.");
   } finally {
-    rl.close();
+    rl?.close();
   }
 }
 
+function report(root, { version, ignored: ignoredRules = [], previousVersion, codexVersion }, layout) {
+  console.log();
+  if (version) console.log(`Claude Code: double-agent ${version} is on for this project, in .claude/settings.json.`);
+  if (codexVersion) {
+    const from = previousVersion === null || previousVersion === codexVersion ? ""
+      : previousVersion === "unknown" ? " It replaced an older copy without a recorded version." : ` It was ${previousVersion}.`;
+    console.log(`Codex: double-agent ${codexVersion} is in ${TARGET}/, with .codex/hooks.json and AGENTS.md.${from}`);
+  }
+  if (layout.length > 0) console.log(`Project: wrote ${layout.join(" and ")}.`);
+  const ignored = [...ignoredFiles(root, [...(version ? [path.join(".claude", "settings.json")] : []), ...layout]), ...ignoredRules];
+  if (ignored.length > 0) {
+    console.log("\n.gitignore leaves out these files, which everyone who clones the project needs:");
+    for (const file of ignored) console.log(`  ${file}`);
+    console.log("Add them with `git add -f` when you commit.");
+  }
+}
+
+function nextStep(withClaude, withCodex, ready) {
+  const tools = [withClaude && "Claude Code", withCodex && "Codex"].filter(Boolean).join(" or ");
+  console.log(`\n${ready ? "Ready. Start" : "After that, start"} a new ${tools} session in this folder and say what you want, for example:\n\n  idea: I want to restore deleted tasks\n`);
+  console.log("Commit the new files to share the setup with everyone who clones the project.");
+  const setup = [withClaude && "/double-agent:setup in Claude Code", withCodex && `"Follow ${TARGET}/skills/setup/SKILL.md" in Codex`].filter(Boolean).join(" or ");
+  console.log(`Already have a roadmap or a decision log? ${setup} can bring it along.`);
+}
+
 // Codex runs the hooks only after the user trusts them. This opens Codex so they can; it never writes the trust itself.
+// Returns whether Codex was opened.
 async function trust(rl, root) {
   const codex = findCodex();
   console.log("\nCodex runs the hooks only after you trust them, on the screen Codex shows when it starts here.");
-  if (!codex) {
-    console.log("Codex was not found. Start `codex` in this folder and pick the option that trusts the hooks.");
-    return;
+  if (!codex || !rl) {
+    console.log("Start `codex` in a terminal in this folder and pick the option that trusts the hooks.");
+    return false;
   }
   const answer = (await rl.question("Open Codex now? Quit it once you have trusted them. [Y/n] ")).trim().toLowerCase();
   if (answer !== "" && answer !== "y" && answer !== "yes") {
     console.log(`Later, start it in this folder:\n\n  "${codex}"`);
-    return;
+    return false;
   }
   rl.pause();
   spawnSync(codex, [], { cwd: root, stdio: "inherit" });
   rl.resume();
+  return true;
 }
 
 function fail(message) {
@@ -341,4 +399,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { installBoth, installCodex, mergeHooks, withAgentsLine, gitRoot, AGENTS_LINE };
+module.exports = { checkLayout, installBoth, installClaude, installCodex, mergeHooks, withAgentsLine, withClaudeSection, writeLayout, AGENTS_LINE };
