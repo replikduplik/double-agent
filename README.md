@@ -133,7 +133,7 @@ A generic **Commit changes** reply should keep the last agreed scope. Before com
 
 When Git cannot list the files a guarded command would change, the guard stops the command. It also stops unsupported options in `git apply` and `git clean` previews. In Codex, recognized writes to the session records are blocked in both roles.
 
-If a recognized write has an unclear destination, the agent stops and asks for explicit paths. After a monitored call, a change to a protected file pauses the agent until your next message. It reports the paths and leaves your edits in place.
+If a recognized write has an unclear destination, the command is stopped. The agent writes it again with explicit paths and asks you only when it does not know which files are meant. After a monitored call, a change to a protected file pauses the agent until your next message. It reports the paths and leaves your edits in place.
 
 The write checks help prevent mistakes. They cannot see every change a script or external tool makes. Don’t rely on them as a security boundary.
 

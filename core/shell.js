@@ -9,7 +9,7 @@ const path = require("node:path");
 // command substitution. Commands inside $(...), `...`, <(...) are returned as
 // extra segments. Not handled: sh -c "...", eval, aliases.
 
-// advice says what the agent should do instead, when asking the user is not the answer.
+// advice says what the agent should do instead, when the general advice in guard.js does not fit.
 class ParseError extends Error {
   constructor(message, advice) {
     super(message);

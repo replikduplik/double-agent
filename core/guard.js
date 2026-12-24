@@ -4,14 +4,17 @@ const path = require("node:path");
 const { ParseError } = require("./shell.js");
 const { writeTargets } = require("./write-targets.js");
 
+// The agent can usually name the files itself, so the user is asked only when it cannot.
+const REWRITE_ADVICE = "Rewrite it with explicit file paths, in the command itself and not in a script, " +
+  "so the guard can check them. Ask the user only if you do not know which files are meant.";
+
 // The files a shell command writes, or the reason it is blocked when it cannot be read.
 function shellTargets(command, cwd, root, variables = {}) {
   try {
     return { targets: writeTargets(command, cwd, { CLAUDE_PROJECT_DIR: root, ...variables }) };
   } catch (err) {
     if (!(err instanceof ParseError)) throw err;
-    const advice = err.advice ?? "Stop and ask the user for explicit file paths before retrying.";
-    return { reason: `The command could not be read (${err.message}). ${advice}` };
+    return { reason: `The command could not be read (${err.message}). ${err.advice ?? REWRITE_ADVICE}` };
   }
 }
 

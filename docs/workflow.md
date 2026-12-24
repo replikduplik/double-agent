@@ -16,7 +16,7 @@ The check covers recognized Git commands and compares link destinations with the
 
 ## When a write stops
 
-If a write target is unclear, give the agent the exact file path. The role rules still apply. If the guard cannot read a patch for `git apply`, the agent writes it to a file first and tries again without asking you. If a script changes a protected brief during a build, the agent reports the path and waits for your next message. Review the change before deciding what to keep. The agent never rolls it back automatically. The one exception is the session role, which only you can change: if a tool changes it, the plugin puts it back and pauses.
+If a write target is unclear, the agent writes the command again with the exact file paths. It asks you only when it does not know which files are meant. The role rules still apply. If the guard cannot read a patch for `git apply`, the agent writes it to a file first and tries again without asking you. If a script changes a protected brief during a build, the agent reports the path and waits for your next message. Review the change before deciding what to keep. The agent never rolls it back automatically. The one exception is the session role, which only you can change: if a tool changes it, the plugin puts it back and pauses.
 
 In Claude Code, a **Session paused** warning lists affected paths above the role bar while a protected change awaits review. Your next message or role command clears the warning and resumes the session in its current role unless you explicitly switch.
 

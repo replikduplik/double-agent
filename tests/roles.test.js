@@ -407,9 +407,9 @@ test("a patch the guard cannot read yet tells the agent how to go on, without as
   assert.equal(shellDenied("git apply --cached change.patch"), false);
   setRole("idea");
   assert.equal(shellDenied("git apply --cached change.patch"), true);
-  // Other commands the guard cannot read still go to the user.
-  assert.match(reason("git reset --hard missing-revision"), /Stop and ask the user for explicit file paths/);
-  assert.match(reason("cd $SOMEWHERE && git apply change.patch"), /Stop and ask the user for explicit file paths/);
+  // Other commands the guard cannot read get the general advice.
+  assert.match(reason("git reset --hard missing-revision"), /Rewrite it with explicit file paths/);
+  assert.match(reason("cd $SOMEWHERE && git apply change.patch"), /Rewrite it with explicit file paths/);
 });
 
 test("a patch that the same command changes is blocked, also when the file already exists", () => {

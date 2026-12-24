@@ -59,6 +59,26 @@ test("unresolved writes ask for an explicit path while ordinary reads stay avail
   assert.equal(denied("touch ..name", "idea"), true);
 });
 
+test("a command that cannot be read is sent back to be rewritten, not to the user", () => {
+  // Each pair is a blocked command and the same work with its paths written out.
+  for (const [blocked, rewritten] of [
+    ['export NOTES="$OUT/notes.json"; echo x > "$NOTES"', "echo x > /tmp/notes.json"],
+    ['for f in a b; do echo x > "src/$f.js"; done', "echo x > src/a.js; echo x > src/b.js"],
+    ["find src -name '*.js' -delete", "rm src/a.js"],
+    ["cd $DIR && touch a.js", "cd src && touch a.js"],
+  ]) {
+    const { reason } = shellTargets(blocked, root, root);
+    assert.match(reason, /Rewrite it with explicit file paths/, blocked);
+    assert.match(reason, /not in a script/, blocked);
+    assert.match(reason, /Ask the user only if you do not know which files are meant/, blocked);
+    assert.equal(denied(blocked, "build"), true, blocked);
+    assert.equal(denied(rewritten, "build"), false, rewritten);
+  }
+  // Writing the path out does not open a protected file.
+  assert.equal(denied('echo x > "$BRIEF"', "build"), true);
+  assert.equal(denied("echo x > project/briefs/a.md", "build"), true);
+});
+
 test("nested wrappers and directory changes retain the write restriction", () => {
   assert.equal(denied("timeout -k 1 5 touch project/briefs/a.md", "build"), true);
   assert.equal(denied("cd proj* && touch briefs/a.md", "build"), true);
