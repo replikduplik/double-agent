@@ -25,7 +25,8 @@ function isFindListing(args, start) {
 }
 
 // Returns absolute paths. Throws ParseError when the command cannot be read.
-function writeTargets(command, cwd, vars = {}) {
+// "earlier" holds what the surrounding command writes before this part runs.
+function writeTargets(command, cwd, vars = {}, earlier = []) {
   if (typeof command !== "string") throw new ParseError("expected a shell command string");
   const ctx = { cwd, home: os.homedir() };
   const known = { HOME: os.homedir(), ...vars };
@@ -79,7 +80,7 @@ function writeTargets(command, cwd, vars = {}) {
     } else if (SHELLS.has(name)) {
       const flag = args.findIndex((word) => /^-\w*c$/.test(word.text));
       const script = flag === -1 ? body : args[flag + 1]?.text;
-      if (script) targets.push(...writeTargets(script, ctx.cwd, known));
+      if (script) targets.push(...writeTargets(script, ctx.cwd, known, earlier.concat(targets)));
     } else if (name === "apply_patch") {
       const patch = body ?? args[0]?.text;
       if (!ctx.cwd || !patch || (body ? !docs.at(-1).quoted && body.includes("$") : args[0]?.dynamic)) {
@@ -124,7 +125,7 @@ function writeTargets(command, cwd, vars = {}) {
       if (["stash", "clean", "reset", "apply"].includes(params[0]?.text) && params.some(arg => arg.dynamic)) {
         throw new ParseError("unresolved Git arguments", params[0].text === "apply" ? PATCH_ADVICE : undefined);
       }
-      targets.push(...wholeTreeTargets(params.map(word => word.text), git.cwd));
+      targets.push(...wholeTreeTargets(params.map(word => word.text), git.cwd, earlier.concat(targets)));
     }
   }
   return targets;
@@ -180,14 +181,15 @@ function gitOperands(args, cwd) {
   }
 }
 
-// A patch is read before the command runs, so one written by the same command is not there yet.
-// The agent can solve that alone. The guard still checks the files the patch touches.
+// A patch is read before the command runs, so one written by the same command is not there yet
+// or still has its old content. The agent can solve that alone. The guard still checks the files
+// the patch touches.
 const PATCH_ADVICE = "The guard reads a patch before the command runs. Write it to a file in an earlier command, " +
   "check it with git apply --check, then run git apply with that literal path.";
 
 // git commands that change many files at once: stash, clean, reset --hard and apply. Git itself
 // is asked which files they would touch, so ordinary use stays open and only those files count.
-function wholeTreeTargets(args, cwd) {
+function wholeTreeTargets(args, cwd, earlier) {
   const [sub, ...rest] = args;
   const has = (...options) => rest.some((arg) => options.includes(arg));
   let found;
@@ -218,7 +220,7 @@ function wholeTreeTargets(args, cwd) {
     const commit = rest.find((arg) => !arg.startsWith("-"));
     found = run(cwd, "diff", "--name-only", "-z", commit ?? "HEAD", "--");
   } else if (sub === "apply") {
-    found = patchPreview(cwd, rest);
+    found = patchPreview(cwd, rest, earlier);
   } else {
     return [];
   }
@@ -259,7 +261,7 @@ function cleanPreview(cwd, args) {
   });
 }
 
-function patchPreview(cwd, args) {
+function patchPreview(cwd, args, earlier) {
   const flags = [], patches = [];
   let preview = false, apply = false;
   for (let i = 0; i < args.length; i++) {
@@ -278,11 +280,36 @@ function patchPreview(cwd, args) {
   }
   if (preview && !apply) return [];
   if (!patches.length || patches.includes("-")) throw new ParseError("git apply has no patch file", PATCH_ADVICE);
+  if (cwd !== null && patches.some((patch) => isWritten(path.resolve(cwd, nativePath(patch)), earlier))) {
+    throw new ParseError("the same command changes the patch before applying it", PATCH_ADVICE);
+  }
   return run(cwd, "apply", "--numstat", "-z", ...flags, "--", ...patches).map((entry) => {
     const file = /^(?:\d+|-)\t(?:\d+|-)\t(.+)$/s.exec(entry)?.[1];
     if (!file) throw new ParseError("unexpected git apply output");
     return file;
   });
+}
+
+// Whether one of the written paths is this file or a folder above it. File numbers are compared,
+// so links and names that differ only in letter case count as the same file.
+function isWritten(file, written) {
+  if (!fileId(file)) return false;
+  const ids = new Set(written.map(fileId).filter(Boolean));
+  return [file, fs.realpathSync(file)].some((start) => {
+    for (let p = start; ; p = path.dirname(p)) {
+      if (ids.has(fileId(p))) return true;
+      if (p === path.dirname(p)) return false;
+    }
+  });
+}
+
+function fileId(p) {
+  try {
+    const { dev, ino } = fs.statSync(p, { bigint: true });
+    return `${dev}:${ino}`;
+  } catch {
+    return null;
+  }
 }
 
 // An unsuccessful inspection is never evidence that no files would change.

@@ -412,6 +412,78 @@ test("a patch the guard cannot read yet tells the agent how to go on, without as
   assert.match(reason("cd $SOMEWHERE && git apply change.patch"), /Stop and ask the user for explicit file paths/);
 });
 
+test("a patch that the same command changes is blocked, also when the file already exists", () => {
+  const { shellTargets } = require("../core/guard.js");
+  git("init", "-q", "-b", "main");
+  commit("src/app.js", "feat: app");
+  commit("project/briefs/a.md", "docs: brief");
+  const diffOf = name => {
+    const file = path.join(root, name);
+    const original = fs.readFileSync(file);
+    fs.appendFileSync(file, "changed\n");
+    const { stdout } = spawnSync("git", ["diff"], { cwd: root, encoding: "utf8" });
+    fs.writeFileSync(file, original);
+    return stdout;
+  };
+  const code = diffOf("src/app.js");
+  const brief = diffOf("project/briefs/a.md");
+  // What is on disk only touches code. What the command puts there touches a brief.
+  fs.mkdirSync(path.join(root, "patches"));
+  fs.mkdirSync(path.join(root, "new"));
+  fs.writeFileSync(path.join(root, "patches", "a.patch"), code);
+  fs.writeFileSync(path.join(root, "new", "a.patch"), brief);
+  fs.linkSync(path.join(root, "patches", "a.patch"), path.join(root, "same.patch"));
+  // box/link leads to patches/deep, so a write to either parent folder can change the patch.
+  fs.mkdirSync(path.join(root, "patches", "deep"));
+  fs.mkdirSync(path.join(root, "box"));
+  fs.writeFileSync(path.join(root, "patches", "deep", "a.patch"), code);
+  fs.symlinkSync(path.join(root, "patches", "deep"), path.join(root, "box", "link"),
+    process.platform === "win32" ? "junction" : "dir");
+  const apply = "git apply patches/a.patch";
+  const write = "cat > patches/a.patch <<'EOF'\n" + brief + "EOF\n";
+  assert.equal(shellDenied(apply), false);
+  assert.equal(shellDenied("git apply box/link/a.patch"), false);
+
+  const blocked = [
+    write + apply,
+    "cat new/a.patch >> patches/a.patch && " + apply,
+    "cat new/a.patch | tee patches/a.patch; " + apply,
+    "cp new/a.patch patches/a.patch && " + apply,
+    "cp new/a.patch patches && " + apply,
+    "mv new/a.patch patches/ && " + apply,
+    "sed -i.bak s/app/b/ patches/a.patch && " + apply,
+    "P=patches/a.patch; cp new/a.patch $P; git apply $P",
+    "cd patches && cp ../new/a.patch a.patch && cd .. && " + apply,
+    "cp new/a.patch patches/a.patch && git -C patches apply a.patch",
+    "cp new/a.patch patches/a.patch && git apply new/a.patch patches/a.patch",
+    "cp new/a.patch patches/a.patch && git apply --check patches/a.patch && " + apply,
+    "cp new/a.patch patches/a.patch && bash -c '" + apply + "'",
+    "bash -c 'cp new/a.patch patches/a.patch' && " + apply,
+    "cp new/a.patch same.patch && " + apply, // another name of the same file
+    "cp -R new/. patches && git apply box/link/a.patch",
+    "cp -R new/. box && git apply box/link/a.patch",
+  ];
+  if (fs.existsSync(path.join(root, "PATCHES"))) blocked.push("cp new/a.patch PATCHES/A.patch && " + apply);
+  for (const command of blocked) {
+    assert.equal(shellDenied(command), true, command);
+    const { reason } = shellTargets(command, root, root);
+    assert.match(reason, /the same command changes the patch/, command);
+    assert.match(reason, /Write it to a file in an earlier command/, command);
+    assert.doesNotMatch(reason, /ask the user/, command);
+  }
+
+  for (const command of [
+    write + "git apply --check patches/a.patch",
+    "git apply --check patches/a.patch && " + apply,
+    apply + " && rm patches/a.patch",
+    apply + " && cp new/a.patch patches/a.patch",
+    "mkdir -p src/lib && echo x > src/lib/b.js && " + apply,
+    apply + " 2>/dev/null",
+  ]) {
+    assert.equal(shellDenied(command), false, command);
+  }
+});
+
 test("Git Bash drive paths are read as Windows paths", () => {
   const { nativePath } = require("../core/shell.js");
   assert.equal(nativePath("/c/Users/me/app/src/a.js", "win32"), "C:\\Users\\me\\app\\src\\a.js");
