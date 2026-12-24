@@ -164,10 +164,13 @@ esac
   assert.equal(read("CLAUDE.md"), "mine");
 });
 
-test("the home folder is not a project", () => {
-  const r = install(["codex"], { HOME: root, USERPROFILE: root });
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /home folder/);
+test("the home folder is not a project, however its path is spelled", () => {
+  // Windows and macOS take the path in capitals as the same folder.
+  for (const home of [root, root.toUpperCase()].filter((folder) => fs.existsSync(folder))) {
+    const r = install(["codex"], { HOME: home, USERPROFILE: home });
+    assert.equal(r.status, 1, home);
+    assert.match(r.stderr, /home folder/);
+  }
   assert.deepEqual(fs.readdirSync(root), [".git"]);
 });
 

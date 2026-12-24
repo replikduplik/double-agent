@@ -39,6 +39,9 @@ function gitRoot(cwd) {
   return r.status === 0 ? fs.realpathSync(r.stdout.trim()) : null;
 }
 
+// Windows and macOS accept several spellings of one path, such as a short name or other capitals.
+const sameFolder = (a, b) => fs.realpathSync.native(a) === fs.realpathSync.native(b);
+
 // Every hook command that starts the project's copy belongs to double-agent.
 const ownHook = (hook) => typeof hook.command === "string" && hook.command.includes(`/${TARGET}/codex/`);
 
@@ -302,8 +305,8 @@ async function main() {
   const inTerminal = !!process.stdin.isTTY && !!process.stdout.isTTY;
   const repository = gitRoot(process.cwd());
   const root = repository ?? fs.realpathSync(process.cwd());
-  if (root === fs.realpathSync(os.homedir())) return fail("This is your home folder. Open the terminal in your project's folder and run this again.");
-  if (root === fs.realpathSync(PLUGIN_DIR)) return fail("This is the double-agent repository itself. Run it in your project.");
+  if (sameFolder(root, os.homedir())) return fail("This is your home folder. Open the terminal in your project's folder and run this again.");
+  if (sameFolder(root, PLUGIN_DIR)) return fail("This is the double-agent repository itself. Run it in your project.");
   if (!asked && !inTerminal) {
     return fail(`Nothing installed yet. Ask the user which tools they use in this project: Claude Code, Codex or both. Do not choose for them. Then run the line for their answer:\n\n${Object.values(TOOLS).map((tool) => `  ${SELF} ${tool}`).join("\n")}`);
   }
