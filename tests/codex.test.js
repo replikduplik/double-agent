@@ -894,7 +894,7 @@ test("Codex verifies the review choice once and leaves both briefs protected in 
   const context = JSON.parse(check().stdout).hookSpecificOutput.additionalContext;
   assert.match(context, /Idea review requested for "project\/briefs\/counts.md"/);
   assert.match(context, /separate read-only Idea reviewer/);
-  assert.match(context, /clean result and stop without a dialog/);
+  assert.match(context, /clean result and stop without a question/);
   assert.equal(check().stdout, "");
   for (const row of [pendingBrief, secondBrief]) {
     assert.equal(decide("apply_patch", changeBrief(row), { transcript_path: file }), "deny");

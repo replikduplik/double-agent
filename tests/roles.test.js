@@ -759,7 +759,6 @@ function answer(text, extra = {}) {
 test("Claude delivers the Idea dialog separately from Build acceptance and handover", () => {
   const role = JSON.parse(say("idea: edit a task")).hookSpecificOutput.additionalContext;
   const instructions = fs.readFileSync(/`([^`]+summary\.md)`/.exec(role)[1], "utf8");
-  assert.match(instructions, /AskUserQuestion/);
   const question = "Write the edit task brief?";
   const labels = ["Write and commit the brief", "Write the brief only", "Keep editing"];
   assert.ok(instructions.includes(labels.map(label => "`" + label + "`").join(", ")));
@@ -1281,7 +1280,7 @@ test("Claude review choices require the reviewed title and never accept a brief"
   assert.equal(blocked(), true);
   assert.match(pick(1, "late"), /Cannot verify/);
   say("Ask Idea to review");
-  assert.match(pick(0, "fix"), /only confirmed gaps.*usual acceptance dialog/);
+  assert.match(pick(0, "fix"), /only confirmed gaps.*ask for acceptance as usual/);
   assert.equal(pick(0, "fix"), undefined);
   assert.equal(blocked(), true);
   assert.equal(denied("src/app.js"), false);

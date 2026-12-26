@@ -31,7 +31,8 @@ function openItems(text) {
     const match = line.matchAll(OPEN_ITEM).next().value;
     if (!match) continue;
     const [, title, link, rest] = match;
-    const note = rest.replace(/^[\s:;,.–—-]+/, "").trim();
+    // The agent sometimes puts the whole note in brackets.
+    const note = rest.replace(/^[\s:;,.–—-]+/, "").trim().replace(/^\((.+)\)$/, "$1");
     items.push({
       title, link, file: linkedFile(link), note, section, line: index + 1,
       pending: PENDING.test(normalize(note)),

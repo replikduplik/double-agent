@@ -19,16 +19,16 @@ function shellTargets(command, cwd, root, variables = {}) {
 }
 
 // Returns why the role may not write one of the targets, or null.
-function findViolation({ role, targets, root, rolesDir, sessionsDir }) {
+function findViolation({ role, targets, root, rolesDir, sessions: records }) {
   const roles = realPath(rolesDir);
   const saved = realPath(path.join(rolesDir, "..", "saved"));
-  const sessions = sessionsDir && realPath(sessionsDir);
+  const sessions = records && realPath(records);
   for (const target of targets) {
     const file = realPath(target);
-    // The transcript can supply a role choice. Protect its directory and
-    // ancestors even when the target is outside the project.
+    // The session record can supply a choice. Protect it and the folders
+    // above it even when the target is outside the project.
     if (sessions && (contains(sessions, file) || contains(file, sessions))) {
-      return "Codex session records are read-only for both roles.";
+      return "Session records are read-only for both roles.";
     }
     if (contains(roles, file) || contains(file, roles) || contains(saved, file) || contains(file, saved)) {
       return "Only the user can change the role.";

@@ -10,6 +10,8 @@ Without old documents you write at most three files: `project/status.md`, `CLAUD
 
 For every choice dialog, use the question tool first: AskUserQuestion in Claude Code, request_user_input_async in Codex. Ask one short question with concise options and exact labels. If the tool is unavailable or fails to open, ask in chat. On skip or cancellation, stop the pending action without asking again. Silence and defaults grant nothing. In Codex, also follow `codex-dialogs.md` in the folder above this skill.
 
+In Claude Code, text before a dialog can reach the user cut short. When they must read something before choosing, such as a summary, report or findings, open no dialog: end your turn with that text, then the question on its own line and the options numbered below it with their exact labels. A number or label in reply is their choice.
+
 ## 1. Look first, write nothing
 - If `project/status.md` describes the project or lists any work, setup is done: say so and stop. As the installer writes it, it says "Not described yet" and lists nothing.
 - If `project/status.md` is missing, the plugin was installed without the installer. Go on, and in step 3 write `status-template.md` and `claude-template.md`, both beside this file, with the details filled in. If there is already a `project/` folder (in any letter case) used for something else, say that double-agent needs that name and stop. Run `node --version`: every hook needs Node, so stop if it is missing.

@@ -37,6 +37,15 @@ test("the role instructions stay short enough to arrive whole", () => {
   }
 });
 
+test("what the user must read before choosing ends the message in Claude Code", () => {
+  const read = file => fs.readFileSync(path.join(skillDir("idea"), "..", file), "utf8");
+  const rules = ["idea", "build", "setup"].map(role => read(role + "/SKILL.md").match(/^In Claude Code, text before a dialog.*$/m)?.[0]);
+  assert.equal(new Set(rules).size, 1);
+  assert.match(rules[0], /summary, report or findings, open no dialog.*question on its own line.*numbered below it with their exact labels/);
+  assert.match(read("idea/summary.md"), /In Claude Code, end the same message with it and the numbered options, never a dialog/);
+  assert.match(read("idea/delivery-review.md"), /in Claude Code at the end of the findings.*never in a dialog/);
+});
+
 test("every role shares one dialog rule and Codex adds its bounded wait", () => {
   const read = file => fs.readFileSync(path.join(skillDir("idea"), "..", file), "utf8");
   const texts = ["idea", "build", "setup"].flatMap(role => [roleText(role), read(role + "/SKILL.md")]);
@@ -76,11 +85,11 @@ test("both commit paths inspect individual edits and Idea resolves the review fi
 
 test("Build offers acceptance immediately after final checks in both tools", () => {
   const role = roleText("build");
-  assert.match(role, /checks pass, read `accept\.md` and in the same turn.*open the acceptance dialog/);
+  assert.match(role, /checks pass, read `accept\.md` and in the same turn.*ask for acceptance/);
   assert.match(role, /Passing checks, a commit request or praise is not acceptance/);
   const text = fs.readFileSync(path.join(skillDir("build"), "accept.md"), "utf8");
-  assert.match(text, /passing project checks.*immediately open the acceptance dialog in the same turn/);
-  assert.match(text, /request_user_input_async in Codex or AskUserQuestion in Claude Code/);
+  assert.match(text, /passing project checks.*ask for acceptance in the same turn/);
+  assert.match(text, /in Codex using request_user_input_async, in Claude Code at the end of the report itself.*numbered below it, never in a dialog/);
   assert.match(text, /Daha sonra deneyeceğim/);
   assert.match(text, /I'll test later/);
   assert.match(text, /The choice grants no commit permission/);

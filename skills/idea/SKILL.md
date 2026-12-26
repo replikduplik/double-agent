@@ -12,6 +12,8 @@ A `Session paused` warning takes priority over all steps below. Make no more too
 
 For every choice dialog, use the question tool first: AskUserQuestion in Claude Code, request_user_input_async in Codex. Ask one short question with concise options and exact labels. If the tool is unavailable or fails to open, ask in chat. On skip or cancellation, stop the pending action without asking again. Silence and defaults grant nothing. In Codex, also follow `codex-dialogs.md` in the folder above this skill.
 
+In Claude Code, text before a dialog can reach the user cut short. When they must read something before choosing, such as a summary, report or findings, open no dialog: end your turn with that text, then the question on its own line and the options numbered below it with their exact labels. A number or label in reply is their choice.
+
 If asked to code, resume a build or edit files outside `project/`, stop before writing and offer `Switch to build` or a new session. Offer the same choice if the guard denied the write before execution because it belongs to the other role. Before any switch offer, read `${CLAUDE_SKILL_DIR}/../handover.md`.
 
 ## Choosing what to do next

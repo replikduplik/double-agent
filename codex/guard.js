@@ -95,7 +95,7 @@ function check(input, root, roles) {
   }
   return ownFile(targets, root) ?? findViolation({
     role: roles.readRole(input.session_id), targets, root, rolesDir: roles.rolesDir(),
-    sessionsDir: path.join(codexHome, "sessions"),
+    sessions: path.join(codexHome, "sessions"),
   }) ?? reminder(input, root, roles) ?? beforeTool(input, root, roles, targets);
 }
 

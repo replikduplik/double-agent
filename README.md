@@ -23,8 +23,10 @@ You    idea: I want to restore deleted tasks.
 Agent  Should a deleted task ever disappear for good?
 You    No. Keep it in Trash until I restore it. Wrap up.
 Agent  Restore from Trash. No automatic cleanup.
-       [Write and commit the brief]  [Write the brief only]  [Keep editing]
-You    Write and commit the brief.
+       1. Write and commit the brief
+       2. Write the brief only
+       3. Keep editing
+You    1
 ```
 
 If you request a commit, Idea checks that the commit changes the brief and that Git shows its link as open before offering Build. After you clarify a decision, the existing link can stay unchanged. If Git blocks the commit, the agent stays in Idea and reports the problem.
@@ -116,7 +118,7 @@ This is an early personal project. Ideas and bug reports are welcome. See [how d
 
 A generic **Commit changes** reply should keep the last agreed scope. Before committing, the agent compares the selected lines with earlier edits. If a new link from a brief, decision or status file points to a Markdown file missing from the proposed commit, the agent asks whether to include it or fix the link. See [commit scope and links](docs/workflow.md#commit-scope-and-links).
 
-When Git cannot list the files a guarded command would change, the guard stops the command. It also stops unsupported options in `git apply` and `git clean` previews. In Codex, recognized writes to the session records are blocked in both roles.
+When Git cannot list the files a guarded command would change, the guard stops the command. It also stops unsupported options in `git apply` and `git clean` previews. Recognized writes to the session record are blocked in both roles.
 
 If a recognized write has an unclear destination, the command is stopped. The agent writes it again with explicit paths and asks you only when it does not know which files are meant. After a monitored call, a change to a protected file pauses the agent until your next message. It reports the paths and leaves your edits in place.
 

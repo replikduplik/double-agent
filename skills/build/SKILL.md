@@ -12,6 +12,8 @@ A `Session paused` warning takes priority over all steps below. Make no more too
 
 For every choice dialog, use the question tool first: AskUserQuestion in Claude Code, request_user_input_async in Codex. Ask one short question with concise options and exact labels. If the tool is unavailable or fails to open, ask in chat. On skip or cancellation, stop the pending action without asking again. Silence and defaults grant nothing. In Codex, also follow `codex-dialogs.md` in the folder above this skill.
 
+In Claude Code, text before a dialog can reach the user cut short. When they must read something before choosing, such as a summary, report or findings, open no dialog: end your turn with that text, then the question on its own line and the options numbered below it with their exact labels. A number or label in reply is their choice.
+
 If asked to write or change a brief, decision or another idea-only file, stop before writing and offer `Switch to idea` or a new session, even if the user has settled the decision. Offer the same choice if the guard denied the write before execution because it belongs to the other role. Read `${CLAUDE_SKILL_DIR}/../handover.md` before offering a switch.
 
 Read each file every time, at its moment:
@@ -41,7 +43,7 @@ Before you start something no brief covers, and whenever the talk turns to what 
 If your work needs a product decision, stop and ask. If the user leaves it open, write it down as a question.
 
 ## Only the user closes a brief
-Keep its unchecked link under "Open briefs" until the user accepts the whole brief. Passing checks, a commit request or praise is not acceptance. When the last phase is built and the checks pass, read `accept.md` and in the same turn mark the link as awaiting acceptance, report the results and how to try the work, and open the acceptance dialog. Never end with a text-only report.
+Keep its unchecked link under "Open briefs" until the user accepts the whole brief. Passing checks, a commit request or praise is not acceptance. When the last phase is built and the checks pass, read `accept.md` and in the same turn mark the link as awaiting acceptance, report the results and how to try the work, and ask for acceptance. Never end without that question.
 
 ## Done means checked
 Before you call anything done, fixed or passing, run the project's own checks after your last change and read the output. Go through the "Done when" list of the brief or phase line by line. Report what you saw, such as "12 tests pass", and name what you could not verify. "Should work" is not a result. Respect any instruction to hold the commit. If `CLAUDE.md` names no check command and the project has one by now, add it there as `- Checks: ` followed by the command.

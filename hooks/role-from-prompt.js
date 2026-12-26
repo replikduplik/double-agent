@@ -7,7 +7,7 @@ const path = require("node:path");
 
 try {
   const store = require("./role-store.js");
-  const { recordAcceptance, expireAcceptance } = require("../core/acceptance.js");
+  const { recordAcceptance, recordReply, expireAcceptance } = require("../core/acceptance.js");
   const { resume } = require("../core/change-check.js");
   const { roleText, skillDir } = require("../core/role-text.js");
   const { preparePromptRole, diagnosticContext } = require("../core/role-switch.js");
@@ -18,7 +18,8 @@ try {
     if (isBackgroundPrompt(input)) return expireAcceptance(input, process.env.CLAUDE_PROJECT_DIR, store);
     resume(store, input.session_id);
     const { role, changed, prefix } = preparePromptRole(store, input);
-    let guidance = recordAcceptance(input, process.env.CLAUDE_PROJECT_DIR, store) ?? (prefix?.diagnostic ? diagnosticContext(role) : "");
+    let guidance = recordReply(input, process.env.CLAUDE_PROJECT_DIR, store) ??
+      recordAcceptance(input, process.env.CLAUDE_PROJECT_DIR, store) ?? (prefix?.diagnostic ? diagnosticContext(role) : "");
     // Desktop sends a generic message even after an offer naming specific files.
     if (/^commit (?:changes|the working tree changes with a sensible message)\.?$/i.test(input.prompt?.trim())) {
       const dir = skillDir(role);

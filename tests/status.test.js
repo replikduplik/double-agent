@@ -13,6 +13,8 @@ const list = fs.readFileSync(path.join(__dirname, "helpers", "status-examples.ts
 const examples = JSON.parse(list.slice(list.indexOf("examples = ") + "examples = ".length));
 const page = (row, ending = "\n") => ["# Status", "", "## Open briefs", row, ""].join(ending);
 
+examples.push({ name: "a note in brackets", row: "- [ ] [Counts](briefs/counts.md) (kullanıcı kabulü bekleniyor)", title: "Counts", file: "project/briefs/counts.md", pending: true });
+
 for (const { name, row, title, file, pending } of examples) {
   test("all readers agree on a status row: " + name, t => {
     const { project } = startCase(t, "claude", "readers");

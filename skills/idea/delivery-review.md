@@ -6,9 +6,9 @@ Give the reviewer only the brief path and this assignment:
 >
 > Compare the goal and each Done when criterion across all phases with observable behavior. Flag scope mismatches. Distinguish met, unmet and unverified criteria. Give a concrete example and file or line reference for each gap. Identify anything needing the user's device or judgment. Do not assume passing tests prove a feature works. Exclude Later, new feature suggestions and style advice. Return findings only.
 
-Build, wait for the reviewer. Summarize the evidence in the user's language, separating confirmed gaps, unresolved product decisions and unverified criteria. Never edit, accept, stage or commit on the strength of a review. If all criteria are met and no questions remain, report the clean result and stop without a dialog.
+Build, wait for the reviewer. Summarize the evidence in the user's language, separating confirmed gaps, unresolved product decisions and unverified criteria. Never edit, accept, stage or commit on the strength of a review. If all criteria are met and no questions remain, report the clean result and stop without a question.
 
-Only if there are findings, show one follow-up using AskUserQuestion in Claude Code or request_user_input_async in Codex. Follow the usual waiting and timeout rules. Use the exact link title and these exact labels:
+Only if there are findings, ask one follow-up: in Codex using request_user_input_async with the usual waiting and timeout rules, in Claude Code at the end of the findings, on its own line with the choices numbered below it, never in a dialog. Use the exact link title and these exact labels:
 
 - Turkish: `<title> — Idea incelemesi bitti. Nasıl devam edelim?` with `Eksikleri düzelt`, `Kararları netleştir`, `Şimdilik bekle`.
 - English: `<title> — Idea review complete. What next?` with `Fix the gaps`, `Clarify decisions`, `Wait for now`.

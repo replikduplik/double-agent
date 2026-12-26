@@ -45,5 +45,7 @@ function check() {
   } else {
     targets = [path.resolve(input.cwd, input.tool_input.file_path ?? input.tool_input.notebook_path)];
   }
-  return findViolation({ role: store.readRole(input.session_id), targets, root, rolesDir: store.rolesDir() }) ?? beforeTool(input, root, store, targets);
+  return findViolation({
+    role: store.readRole(input.session_id), targets, root, rolesDir: store.rolesDir(), sessions: input.transcript_path,
+  }) ?? beforeTool(input, root, store, targets);
 }

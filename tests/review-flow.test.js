@@ -61,8 +61,8 @@ for (const host of ["claude", "codex"]) {
         role: "build", context: /Idea review requested for "project\/briefs\/count-open.md"/,
       });
       assert.match(output.additionalContext, /exactly one separate read-only Idea reviewer/);
-      assert.match(output.additionalContext, /clean result and stop without a dialog/);
-      assert.match(output.additionalContext, /Only if there are findings, show one follow-up/);
+      assert.match(output.additionalContext, /clean result and stop without a question/);
+      assert.match(output.additionalContext, /Only if there are findings, ask one follow-up/);
       flow.guard(removeLink(host, row), blocked);
       return flow;
     }
@@ -72,7 +72,7 @@ for (const host of ["claude", "codex"]) {
     const flow = request(broken);
     // Supply the choice explicitly. Only a live run can prove a model asked.
     flow.answer({ ...fix, title: "Open task count — Idea review complete. What next?" }, {
-      context: /Fix only confirmed gaps.*count-open\.md.*rerun checks.*acceptance dialog.*Do not commit/,
+      context: /Fix only confirmed gaps.*count-open\.md.*rerun checks.*ask for acceptance.*Do not commit/,
     });
     const edit = host === "claude"
       ? { tool_name: "Edit", tool_input: { file_path: source, old_string: initial.files[source], new_string: correct[source] } }
@@ -201,7 +201,7 @@ for (const host of ["claude", "codex"]) {
       else flow.append({ type: "response_item", payload: { type: "function_call_output", call_id: "reviewer", output: report } });
       flow.answer(fix, {
         role: "build",
-        context: /Fix only confirmed gaps.*search\.md.*Leave open decisions and unverified items alone.*If nothing qualifies, explain and stop.*rerun checks.*acceptance dialog on success.*Keep the brief open.*Do not commit/,
+        context: /Fix only confirmed gaps.*search\.md.*Leave open decisions and unverified items alone.*If nothing qualifies, explain and stop.*rerun checks.*ask for acceptance as usual on success.*Keep the brief open.*Do not commit/,
       });
       repeat(flow, host, fix);
       flow.guard(sourceEdit(host), { role: "build" });

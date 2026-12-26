@@ -2,6 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { roleFromPrefix, roleFromAnswer } = require("../core/role-switch.js");
 const { codexHome } = require("./common.js");
+const { fileTail } = require("../core/file-tail.js");
 const { writeChoice } = require("../core/brief-handover.js");
 const { isBriefAnswer, briefChoice } = require("../core/acceptance.js");
 
@@ -54,17 +55,7 @@ function sessionTail({ transcript_path: file, session_id: session, turn_id: turn
     const relative = path.relative(fs.realpathSync(path.join(codexHome, "sessions")), real);
     if (path.isAbsolute(relative) || relative.startsWith("..") || !path.basename(real).endsWith("-" + session + ".jsonl")) return;
     if (!fs.statSync(real).isFile()) return;
-    const fd = fs.openSync(real, "r");
-    let text;
-    try {
-      const { size } = fs.fstatSync(fd);
-      const tail = Buffer.alloc(Math.min(size, 64 * 1024));
-      const n = fs.readSync(fd, tail, 0, tail.length, size - tail.length);
-      text = tail.toString("utf8", 0, n);
-    } finally {
-      fs.closeSync(fd);
-    }
-    return text;
+    return fileTail(real);
   } catch {
     return;
   }

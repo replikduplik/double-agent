@@ -7,7 +7,8 @@ const { OPEN_SECTIONS, normalize, openBriefs } = require("./status.js");
 const { skillDir, roleText } = require("./role-text.js");
 const { realPath } = require("./guard.js");
 const { nativePath } = require("./shell.js");
-const { rememberClarification } = require("./brief-handover.js");
+const { rememberChoice, rememberClarification, writeChoice } = require("./brief-handover.js");
+const { lastQuestion, pickOption } = require("./last-question.js");
 const { isFindingQuestion } = require("./review-question.js");
 const { isChangeAnswer, changeChoice, planChange, moveCommand, checkChange, planRelink } = require("./brief-change.js");
 
@@ -16,7 +17,7 @@ const key = text => createHash("sha256").update(text).digest("hex");
 const grantFile = (store, root, session) =>
   store.sessionFile("roles", "acceptance-" + key(JSON.stringify([realPath(root), session])));
 const acceptance = /^(?:denedim[, ]+çalışıyor|kabul ediyorum|i accept|i tested it[, ]+it works|tried it[, ]+works)$/;
-const commitSuffix = /[,.! ]+(?:ama |but )?(?:henüz )?(?:commit etme|commit et|commit edelim|don't commit|do not commit|commit it|commit)$/;
+const commitSuffix = /[,.! ]+(?:ama |but |ve |and )?(?:henüz )?(?:commit etme|commit et|commit edelim|don't commit|do not commit|commit it|commit)$/;
 
 const dialogs = [
   { suffix: " tamamlandı. Nasıl devam edelim?", close: "Kabul et ve brief’i kapat", edit: "Düzenlemeye devam et", later: "Daha sonra deneyeceğim", review: "Idea incelesin" },
@@ -136,7 +137,7 @@ function followReview(input, root, store, saved, answer, title) {
     return `Switched to Idea for ${target}. Ask about the first unresolved decision from the review, or what to clarify if none. Keep the brief open. Do not edit or commit.\n\n${instructions}`;
   }
   if (followUps.some(d => answer === d.labels[0])) {
-    return `Stay in Build. Fix only confirmed gaps in agreed criteria for ${target}. Leave open decisions and unverified items alone. If nothing qualifies, explain and stop. After fixes rerun checks and offer the usual acceptance dialog on success. Keep the brief open. Do not commit.`;
+    return `Stay in Build. Fix only confirmed gaps in agreed criteria for ${target}. Leave open decisions and unverified items alone. If nothing qualifies, explain and stop. After fixes rerun checks and ask for acceptance as usual on success. Keep the brief open. Do not commit.`;
   }
   return stop;
 }
@@ -284,6 +285,23 @@ function recordChoice(input, root, store, choice) {
     : "Keep the brief open. Ask what needs to change if the user has not said.";
 }
 
+// An answer the user picked, in a dialog or as a number or label in chat.
+function recordAnswer(input, root, store, { question, options, answer, id }) {
+  if (options?.includes(answer)) rememberChoice(store, root, input.session_id, writeChoice(answer), id);
+  return recordChoice(input, root, store, briefChoice(question, options, answer, id));
+}
+
+function recordReply(input, root, store) {
+  const asked = lastQuestion(input);
+  if (!asked) return;
+  const answer = pickOption(asked, input.prompt);
+  if (answer) return recordAnswer(input, root, store, { ...asked, answer });
+  // "1, commit it" accepts the work too. The agent reads the commit request in the message itself.
+  const label = pickOption(asked, normalize(input.prompt).replace(commitSuffix, ""));
+  const choice = briefChoice(asked.question, asked.options, label, asked.id);
+  if (choice?.close) return recordChoice(input, root, store, choice);
+}
+
 function accepted(input, root, store) {
   const saved = readGrant(grantFile(store, root, input.session_id));
   if (saved && (!saved.turn || saved.turn === input.turn_id)) return saved.file;
@@ -417,4 +435,4 @@ function checkStatus(input, root, store, targets) {
   }
 }
 
-module.exports = { recordAcceptance, expireAcceptance, isBriefAnswer, briefChoice, recordChoice, unverifiedBrief, accepted, checkStatus, statusText, protectedBriefs, lostBrief, consumeAcceptance };
+module.exports = { recordAcceptance, expireAcceptance, isBriefAnswer, briefChoice, recordAnswer, recordChoice, recordReply, unverifiedBrief, accepted, checkStatus, statusText, protectedBriefs, lostBrief, consumeAcceptance };
